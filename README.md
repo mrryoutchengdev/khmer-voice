@@ -1,6 +1,7 @@
 # khmer-voice (សំឡេងខ្មែរ)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-voice/blob/main/notebooks/khmer_voice_colab.ipynb)
+[![PyPI version](https://img.shields.io/pypi/v/khmer-voice.svg)](https://pypi.org/project/khmer-voice/)
 [![GitHub](https://img.shields.io/badge/GitHub-mrryoutchengdev%2Fkhmer--voice-blue?logo=github)](https://github.com/mrryoutchengdev/khmer-voice)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -141,6 +142,13 @@ tts.speak("សួស្តី", voice="male_deep", output="out_f5.wav")
 ### 1. Test Locally
 
 **Requirements:** Python 3.10–3.12 (required by `voxcpm`), FFmpeg (recommended for pitch/speed & MP3 export), and an NVIDIA GPU with >= 8 GB VRAM (or Apple Silicon M-series with >= 16 GB unified memory; CPU also works but is slower).
+
+> **Using Python 3.13+ (including newer Google Colab runtimes)?** Create an isolated Python 3.12 environment with [`uv`](https://docs.astral.sh/uv/):
+> ```bash
+> pip install uv
+> uv venv --python 3.12 .venv
+> uv pip install --python .venv/bin/python "khmer-voice[all]"
+> ```
 
 ```bash
 # Enter the project directory
