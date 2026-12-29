@@ -116,3 +116,28 @@ def test_torch_jit_script_compat_shim(monkeypatch) -> None:
     # Supports both direct call and decorator syntax
     assert fake_torch.jit.script(sample)(2) == 3
     assert fake_torch.jit.script()(sample)(3) == 4
+
+
+def test_voxcpm2_passes_optimize_flag(monkeypatch, tmp_path: Path) -> None:
+    import sys
+    import types
+
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    class FakeVoxCPM:
+        @classmethod
+        def from_pretrained(cls, model_id: str, **kwargs: Any) -> Any:
+            calls.append((model_id, kwargs))
+            return types.SimpleNamespace(tts_model=types.SimpleNamespace(sample_rate=48000))
+
+    monkeypatch.setitem(sys.modules, "voxcpm", types.SimpleNamespace(VoxCPM=FakeVoxCPM))
+
+    b_default = VoxCPM2Backend(TTSConfig(backend="voxcpm2", voices_dir=tmp_path))
+    b_default.load()
+    assert calls[-1][1]["optimize"] is False
+    assert calls[-1][1]["load_denoiser"] is False
+    assert b_default.sample_rate == 48000
+
+    b_opt = VoxCPM2Backend(TTSConfig(backend="voxcpm2", voices_dir=tmp_path, optimize=True))
+    b_opt.load()
+    assert calls[-1][1]["optimize"] is True

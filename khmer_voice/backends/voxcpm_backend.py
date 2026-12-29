@@ -110,20 +110,23 @@ class VoxCPM2Backend(TTSBackend):
         )
         load_kwargs: dict[str, Any] = {
             "load_denoiser": self.config.load_denoiser,
+            "optimize": bool(self.config.optimize),
         }
-        if self.config.optimize:
-            load_kwargs["optimize"] = True
         if self.config.device:
             load_kwargs["device"] = self.config.device
 
         try:
             self._model = VoxCPM.from_pretrained(self.config.model_id, **load_kwargs)
-        except TypeError:
+        except TypeError as exc:
             # Older/newer voxcpm versions may not accept optimize/device in from_pretrained
-            self._model = VoxCPM.from_pretrained(
-                self.config.model_id,
-                load_denoiser=self.config.load_denoiser,
-            )
+            msg = str(exc)
+            trimmed = dict(load_kwargs)
+            for optional_key in ("device", "optimize"):
+                if optional_key in msg and optional_key in trimmed:
+                    trimmed.pop(optional_key)
+            if trimmed == load_kwargs:
+                trimmed = {"load_denoiser": self.config.load_denoiser}
+            self._model = VoxCPM.from_pretrained(self.config.model_id, **trimmed)
 
         tts_model = getattr(self._model, "tts_model", None)
         sr = getattr(tts_model, "sample_rate", None)

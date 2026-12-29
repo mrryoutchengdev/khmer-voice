@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -130,6 +131,7 @@ def build_app(
         seed: float,
         normalize_tn: bool,
         denoise: bool,
+        retry_badcase: bool,
     ) -> tuple[str | None, str]:
         if not text or not text.strip():
             return None, "Please enter Khmer text to synthesize."
@@ -140,7 +142,8 @@ def build_app(
             ) as tmp:
                 out_path = Path(tmp.name)
 
-            parsed_seed = int(seed) if seed and int(seed) >= 0 else None
+            parsed_seed = int(seed) if seed is not None and int(seed) >= 0 else None
+            t0 = time.perf_counter()
             saved = tts.speak(
                 text,
                 voice=voice_name,
@@ -155,12 +158,14 @@ def build_app(
                 seed=parsed_seed,
                 normalize=bool(normalize_tn),
                 denoise=bool(denoise),
+                retry_badcase=bool(retry_badcase),
             )
+            elapsed = time.perf_counter() - t0
             profile = tts.get_voice(voice_name)
             return (
                 str(saved),
                 f"Generated with **{profile.display_name}** (`{profile.cloning_mode}`, backend: `{tts.backend.name}`) "
-                f"| pitch: `{pitch:+.1f} st`, speed: `{speed:.2f}x`",
+                f"in **`{elapsed:.1f}s`** | steps: `{int(steps)}`, pitch: `{pitch:+.1f} st`, speed: `{speed:.2f}x`",
             )
         except Exception as exc:
             return None, f"Error: {exc}"
@@ -176,6 +181,7 @@ def build_app(
         output_format: str,
         cfg_value: float,
         steps: int,
+        retry_badcase: bool,
     ) -> tuple[str | None, str]:
         if not text or not text.strip():
             return None, "Please enter Khmer text to synthesize."
@@ -187,6 +193,7 @@ def build_app(
                 prefix="khmer_clone_", suffix=f".{ext}", delete=False
             ) as tmp:
                 out_path = Path(tmp.name)
+            t0 = time.perf_counter()
             saved = tts.speak(
                 text,
                 voice=None,
@@ -200,9 +207,15 @@ def build_app(
                 loudness_norm=bool(loudnorm),
                 cfg_value=float(cfg_value),
                 inference_timesteps=int(steps),
+                retry_badcase=bool(retry_badcase),
             )
+            elapsed = time.perf_counter() - t0
             mode = "ultimate_clone" if ref_text.strip() else "controllable_clone"
-            return str(saved), f"Cloned speech generated (`{mode}`, backend: `{tts.backend.name}`)."
+            return (
+                str(saved),
+                f"Cloned speech generated (`{mode}`, backend: `{tts.backend.name}`) "
+                f"in **`{elapsed:.1f}s`** | steps: `{int(steps)}`.",
+            )
         except Exception as exc:
             return None, f"Error: {exc}"
 
@@ -323,9 +336,10 @@ def build_app(
                         with gr.Accordion("Advanced Generation Settings", open=False):
                             with gr.Row():
                                 cfg_sl = gr.Slider(1.0, 4.0, value=2.0, step=0.1, label="CFG Scale")
-                                steps_sl = gr.Slider(4, 32, value=10, step=1, label="Diffusion Steps")
+                                steps_sl = gr.Slider(4, 32, value=6, step=1, label="Diffusion Steps (4 = fastest)")
                                 seed_num = gr.Number(value=-1, label="Seed (-1 = random)", precision=0)
                             with gr.Row():
+                                retry_cb = gr.Checkbox(label="Retry Bad Cases (slower)", value=False)
                                 tn_cb = gr.Checkbox(label="External Text Normalization (wetext)", value=False)
                                 denoise_cb = gr.Checkbox(label="Denoise Reference Audio", value=False)
 
@@ -371,6 +385,7 @@ def build_app(
                         seed_num,
                         tn_cb,
                         denoise_cb,
+                        retry_cb,
                     ],
                     outputs=[audio_out, status_out],
                 )
@@ -408,7 +423,8 @@ def build_app(
                             clone_loudnorm = gr.Checkbox(label="Loudness Normalize", value=False)
                         with gr.Row():
                             clone_cfg = gr.Slider(1.0, 4.0, value=2.0, step=0.1, label="CFG Scale")
-                            clone_steps = gr.Slider(4, 32, value=10, step=1, label="Diffusion Steps")
+                            clone_steps = gr.Slider(4, 32, value=6, step=1, label="Diffusion Steps (4 = fastest)")
+                            clone_retry_cb = gr.Checkbox(label="Retry Bad Cases", value=False)
                         clone_btn = gr.Button("Clone & Speak", variant="primary")
                     with gr.Column(scale=2):
                         clone_out = gr.Audio(label="Cloned Output", type="filepath")
@@ -427,6 +443,7 @@ def build_app(
                         clone_format,
                         clone_cfg,
                         clone_steps,
+                        clone_retry_cb,
                     ],
                     outputs=[clone_out, clone_status],
                 )
@@ -536,6 +553,8 @@ def launch_app(
         launch_kwargs["css"] = CUSTOM_CSS
         launch_kwargs["theme"] = gr.themes.Soft()
 
+    if hasattr(demo, "queue"):
+        demo.queue(default_concurrency_limit=1)
     demo.launch(**launch_kwargs)
 
 
