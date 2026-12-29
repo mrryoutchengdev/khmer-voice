@@ -1,0 +1,20 @@
+# Core audio & utilities
+numpy>=1.24.0
+soundfile>=0.12.1
+pydub>=0.25.1
+
+# Primary open-source multilingual TTS & voice cloning engine (supports Khmer natively)
+# Tip: For NVIDIA GPUs, install PyTorch for your CUDA version first:
+#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu124
+voxcpm>=2.0.0
+
+# Gradio Web UI (VoxCPM2 requires Gradio 6.x)
+gradio>=6.0.0,<7.0.0
+
+# Optional alternative backend (fine-tuned F5-TTS Khmer checkpoints, e.g. REaksaa/F5-TTS-Khmer):
+# f5-tts>=0.1.0
+
+# System requirement (for pitch/speed shifting & MP3/FLAC/OGG export):
+#   Ubuntu/Debian: sudo apt-get install ffmpeg
+#   macOS:         brew install ffmpeg
+#   Windows:       winget install Gyan.FFmpeg

@@ -1,0 +1,26 @@
+{
+  "male_deep": {
+    "display_name": "Male Deep (សុខា)",
+    "description": "A deep, serious, calm adult male voice with rich baritone resonance, speaking clearly and steadily",
+    "language": "km",
+    "gender": "male",
+    "audio_file": "male_deep.wav",
+    "transcript_file": "male_deep.txt",
+    "default_pitch_semitones": 0.0,
+    "default_speed": 1.0,
+    "default_style": "deep, calm, serious tone",
+    "notes": "Replace voices/male_deep.wav with a clean 5-15s mono recording (16kHz+) matching voices/male_deep.txt."
+  },
+  "female_light": {
+    "display_name": "Female Light (ស្រីនាង)",
+    "description": "A light, bright, friendly young female voice with warm, natural and welcoming intonation",
+    "language": "km",
+    "gender": "female",
+    "audio_file": "female_light.wav",
+    "transcript_file": "female_light.txt",
+    "default_pitch_semitones": 0.0,
+    "default_speed": 1.0,
+    "default_style": "light, warm, friendly tone",
+    "notes": "Replace voices/female_light.wav with a clean 5-15s mono recording (16kHz+) matching voices/female_light.txt."
+  }
+}

@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Test / Lint / Type caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# Generated audio outputs (keep voice presets tracked!)
+outputs/
+*.out.wav
+out.wav
+out.mp3
+out.flac
+tmp_audio/
+
+# Hugging Face / model caches
+pretrained_models/
+checkpoints/
+.cache/
+
+# Gradio temporary files
+.gradio/
+flagged/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

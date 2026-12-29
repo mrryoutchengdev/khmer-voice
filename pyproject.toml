@@ -1,0 +1,85 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "khmer-voice"
+version = "0.1.0"
+description = "Custom Khmer Text-to-Speech (TTS) and Voice Cloning toolkit powered by VoxCPM2 (and optional F5-TTS)."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10,<3.13"
+authors = [
+    { name = "Khmer Voice Contributors" },
+]
+keywords = ["khmer", "tts", "text-to-speech", "voice-cloning", "voxcpm2", "f5-tts", "gradio", "speech-synthesis"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.24.0",
+    "soundfile>=0.12.1",
+    "pydub>=0.25.1",
+]
+
+[project.optional-dependencies]
+voxcpm = [
+    "voxcpm>=2.0.0",
+]
+f5tts = [
+    "f5-tts>=0.1.0",
+    "torch>=2.5.0",
+    "torchaudio>=2.5.0",
+]
+ui = [
+    "gradio>=6.0.0,<7.0.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+    "build>=1.2.0",
+]
+all = [
+    "voxcpm>=2.0.0",
+    "gradio>=6.0.0,<7.0.0",
+]
+
+[project.scripts]
+khmer-voice = "khmer_voice.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/mrryoutchengdev/khmer-voice"
+Repository = "https://github.com/mrryoutchengdev/khmer-voice"
+Issues = "https://github.com/mrryoutchengdev/khmer-voice/issues"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["khmer_voice*"]
+
+[tool.setuptools.package-data]
+khmer_voice = ["py.typed", "_default_voices/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"
