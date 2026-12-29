@@ -204,6 +204,34 @@ python -c "from khmer_voice import KhmerTTS; print(KhmerTTS().list_voices())"
 khmer-voice --version
 ```
 
+### 4. Publish to PyPI (`pip install khmer-voice`)
+
+This repository includes `.github/workflows/publish.yml` configured for **PyPI Trusted Publishing (OIDC)** — no API tokens needed in GitHub Secrets.
+
+1. **Register a Pending Publisher on [PyPI](https://pypi.org/manage/account/publishing/):**
+   - PyPI Project Name: `khmer-voice`
+   - Owner: `mrryoutchengdev`
+   - Repository: `khmer-voice`
+   - Workflow name: `publish.yml`
+   - Environment name: `pypi`
+   *(Optional: do the same on [TestPyPI](https://test.pypi.org/manage/account/publishing/) with environment name `testpypi`.)*
+2. **Create a GitHub Release** (e.g., tag `v0.1.0`) — GitHub Actions automatically builds, runs `twine check --strict dist/*`, and publishes to PyPI.
+3. **Or upload manually from your machine:**
+
+```bash
+python -m pip install --upgrade build twine
+rm -rf dist/
+python -m build
+twine check --strict dist/*
+twine upload dist/*
+```
+
+Once published, anyone can install with:
+
+```bash
+pip install "khmer-voice[all]"
+```
+
 ---
 
 ## Voice Profile Notes & Ethics
