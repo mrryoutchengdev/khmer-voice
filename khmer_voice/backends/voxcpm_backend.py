@@ -38,6 +38,34 @@ def _format_styled_text(text: str, instruction: str | None) -> str:
     return f"({clean}){text}"
 
 
+def _ensure_torch_jit_script_compat() -> None:
+    """Restore a no-op ``torch.jit.script`` on PyTorch 2.16+ where TorchScript APIs were removed.
+
+    VoxCPM2's ``audio_vae.py`` decorates helper functions with ``@torch.jit.script`` at import time.
+    Installing ``torch<2.16`` is preferred, while this shim prevents hard import crashes on 2.16+.
+    """
+    try:
+        import torch
+    except ImportError:
+        return
+
+    jit_mod = getattr(torch, "jit", None)
+    if jit_mod is None or hasattr(jit_mod, "script"):
+        return
+
+    def _noop_script(obj: Any = None, *_args: Any, **_kwargs: Any) -> Any:
+        if obj is None:
+            return lambda fn: fn
+        return obj
+
+    logger.warning(
+        "PyTorch %s removed torch.jit.script; installing a no-op decorator so VoxCPM2 can load. "
+        "For full compatibility, install torch<2.16.",
+        getattr(torch, "__version__", "unknown"),
+    )
+    jit_mod.script = _noop_script
+
+
 class VoxCPM2Backend(TTSBackend):
     """Inference wrapper around ``openbmb/VoxCPM2`` (via the ``voxcpm`` package)."""
 
@@ -60,6 +88,8 @@ class VoxCPM2Backend(TTSBackend):
         if self._model is not None:
             return
 
+        _ensure_torch_jit_script_compat()
+
         try:
             from voxcpm import VoxCPM
         except ImportError as exc:
@@ -69,7 +99,7 @@ class VoxCPM2Backend(TTSBackend):
                 "  pip install voxcpm\n"
                 "or install all khmer-voice extras:\n"
                 '  pip install -e ".[all]"\n'
-                "Note: VoxCPM2 requires Python 3.10-3.12 and PyTorch >= 2.5.0."
+                "Note: VoxCPM2 requires Python 3.10-3.12 and PyTorch >= 2.5.0, < 2.16."
             ) from exc
 
         logger.info(

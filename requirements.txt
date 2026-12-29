@@ -4,8 +4,11 @@ soundfile>=0.12.1
 pydub>=0.25.1
 
 # Primary open-source multilingual TTS & voice cloning engine (supports Khmer natively)
-# Tip: For NVIDIA GPUs, install PyTorch for your CUDA version first:
-#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu124
+# Note: VoxCPM2 requires PyTorch < 2.16 (PyTorch 2.16 removed torch.jit.script).
+# Tip: For NVIDIA GPUs, install PyTorch for your CUDA version first if needed:
+#   pip install "torch>=2.5.0,<2.16" "torchaudio>=2.5.0,<2.16" --index-url https://download.pytorch.org/whl/cu126
+torch>=2.5.0,<2.16
+torchaudio>=2.5.0,<2.16
 voxcpm>=2.0.0
 
 # Gradio Web UI (VoxCPM2 requires Gradio 6.x)

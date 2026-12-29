@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "khmer-voice"
-version = "0.1.0"
+version = "0.1.1"
 description = "Custom Khmer Text-to-Speech (TTS) and Voice Cloning toolkit powered by VoxCPM2 (and optional F5-TTS)."
 readme = "README.md"
 license = "MIT"
@@ -34,12 +34,14 @@ dependencies = [
 
 [project.optional-dependencies]
 voxcpm = [
+    "torch>=2.5.0,<2.16",
+    "torchaudio>=2.5.0,<2.16",
     "voxcpm>=2.0.0",
 ]
 f5tts = [
     "f5-tts>=0.1.0",
-    "torch>=2.5.0",
-    "torchaudio>=2.5.0",
+    "torch>=2.5.0,<2.16",
+    "torchaudio>=2.5.0,<2.16",
 ]
 ui = [
     "gradio>=6.0.0,<7.0.0",
@@ -51,6 +53,8 @@ dev = [
     "twine>=6.2.0",
 ]
 all = [
+    "torch>=2.5.0,<2.16",
+    "torchaudio>=2.5.0,<2.16",
     "voxcpm>=2.0.0",
     "gradio>=6.0.0,<7.0.0",
 ]

@@ -95,3 +95,24 @@ def test_voxcpm2_kwargs_ultimate_controllable_and_voice_design(tmp_path: Path) -
     assert "reference_wav_path" not in kw_vd
     assert "prompt_wav_path" not in kw_vd
     assert kw_vd["text"] == "(deep male voice)អរគុណ"
+
+
+def test_torch_jit_script_compat_shim(monkeypatch) -> None:
+    import sys
+    import types
+
+    from khmer_voice.backends.voxcpm_backend import _ensure_torch_jit_script_compat
+
+    fake_torch = types.SimpleNamespace(__version__="2.16.0", jit=types.SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    assert not hasattr(fake_torch.jit, "script")
+
+    _ensure_torch_jit_script_compat()
+    assert hasattr(fake_torch.jit, "script")
+
+    def sample(x: int) -> int:
+        return x + 1
+
+    # Supports both direct call and decorator syntax
+    assert fake_torch.jit.script(sample)(2) == 3
+    assert fake_torch.jit.script()(sample)(3) == 4
