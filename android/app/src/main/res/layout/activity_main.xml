@@ -69,6 +69,21 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/offline_voice_label"
+                    android:textColor="@color/kv_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <Spinner
+                    android:id="@+id/offlineVoiceSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="4dp" />
+
+                <TextView
                     android:id="@+id/offlineModelStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -96,6 +111,7 @@
                     android:text="@string/download_model_btn" />
 
                 <TextView
+                    android:id="@+id/offlineCreditText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
@@ -149,7 +165,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Tone Preset (Offline)"
+                    android:text="Style / Delivery Preset (Offline)"
                     android:textColor="@color/kv_text"
                     android:textSize="13sp"
                     android:textStyle="bold" />
