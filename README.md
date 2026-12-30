@@ -135,6 +135,23 @@ tts = KhmerTTS(
 tts.speak("សួស្តី", voice="male_deep", output="out_f5.wav")
 ```
 
+### REST API Server (for Android APK, Telegram Bots, etc.)
+
+```bash
+pip install "khmer-voice[api]"   # included automatically in "khmer-voice[all]"
+khmer-voice api --host 0.0.0.0 --port 8000
+```
+
+Endpoints: `GET /health`, `GET /voices`, `POST /speak`, `POST /clone`, `POST /voices`. Set `KHMER_VOICE_API_KEY` (or `--api-key`) to require an `X-API-Key` header.
+
+### Android APK (`android/`)
+
+Download the latest ready-to-install **`khmer-voice.apk`** directly from [GitHub Releases](https://github.com/mrryoutchengdev/khmer-voice/releases/latest).
+
+1. Run **Option A** in the [Google Colab notebook](https://colab.research.google.com/github/mrryoutchengdev/khmer-voice/blob/main/notebooks/khmer_voice_colab.ipynb) (or run `khmer-voice api` on your GPU PC).
+2. Copy the printed `https://xxxx.trycloudflare.com` URL (or your PC's `http://192.168.x.x:8000`).
+3. Open **Khmer Voice** on your Android phone, paste the URL, tap **Test Connection**, and generate or clone Khmer speech!
+
 ---
 
 ## Step-by-Step Setup, GitHub Push, and Pip Install

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Khmer Voice</string>
+    <string name="app_subtitle">សំឡេងខ្មែរ • TTS &amp; Voice Cloning</string>
+    <string name="default_khmer_text">សួស្តី! សូមស្វាគមន៍មកកាន់ប្រព័ន្ធបម្លែងអត្ថបទខ្មែរទៅជាសំឡេង។</string>
+    <string name="server_hint">https://xxxx.trycloudflare.com or http://192.168.1.10:8000</string>
+    <string name="api_key_hint">API Key (optional)</string>
+    <string name="connect_btn">Test Connection</string>
+    <string name="generate_btn">Generate Speech (បង្កើតសំឡេង)</string>
+    <string name="pick_audio_btn">Pick Reference Audio</string>
+    <string name="clone_btn">Clone &amp; Speak (ចម្លងសំឡេង)</string>
+    <string name="play_btn">Play</string>
+    <string name="pause_btn">Pause</string>
+    <string name="share_btn">Share / Save</string>
+    <string name="open_browser_btn">Open in Browser</string>
+</resources>

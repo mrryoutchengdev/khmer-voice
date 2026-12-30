@@ -75,6 +75,16 @@ def build_parser() -> argparse.ArgumentParser:
     serve_p.add_argument("--model", default=DEFAULT_VOXCPM_MODEL_ID, help="Hugging Face model ID or local path.")
     serve_p.add_argument("--voices-dir", default=None, help="Custom voices/ directory path.")
 
+    # api
+    api_p = sub.add_parser("api", help="Launch the FastAPI REST server (for Android APK & bots).")
+    api_p.add_argument("--host", default="0.0.0.0", help="Server host (default: 0.0.0.0).")
+    api_p.add_argument("--port", type=int, default=8000, help="Server port (default: 8000).")
+    api_p.add_argument("--api-key", default=None, help="Optional API key (or set KHMER_VOICE_API_KEY).")
+    api_p.add_argument("--backend", default=DEFAULT_BACKEND, help="Backend: voxcpm2, f5tts, or mock.")
+    api_p.add_argument("--model", default=DEFAULT_VOXCPM_MODEL_ID, help="Hugging Face model ID or local path.")
+    api_p.add_argument("--voices-dir", default=None, help="Custom voices/ directory path.")
+    api_p.add_argument("--load-denoiser", action="store_true", help="Load optional VoxCPM2 denoiser.")
+
     return parser
 
 
@@ -175,6 +185,20 @@ def main(argv: list[str] | None = None) -> int:
             server_name=args.host,
             server_port=args.port,
             share=args.share,
+        )
+        return 0
+
+    if args.command == "api":
+        from khmer_voice.api import run_api_server
+
+        run_api_server(
+            host=args.host,
+            port=args.port,
+            backend=args.backend,
+            model_id=args.model,
+            voices_dir=args.voices_dir,
+            load_denoiser=args.load_denoiser,
+            api_key=args.api_key,
         )
         return 0
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kv_primary">#1D4ED8</color>
+    <color name="kv_primary_dark">#1E3A8A</color>
+    <color name="kv_accent">#E11D48</color>
+    <color name="kv_surface">#FFFFFF</color>
+    <color name="kv_background">#F4F6FB</color>
+    <color name="kv_text">#0F172A</color>
+    <color name="kv_text_muted">#475569</color>
+    <color name="kv_success">#047857</color>
+    <color name="kv_error">#B91C1C</color>
+</resources>

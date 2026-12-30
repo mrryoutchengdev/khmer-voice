@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.KhmerVoice" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/kv_primary</item>
+        <item name="colorPrimaryVariant">@color/kv_primary_dark</item>
+        <item name="colorSecondary">@color/kv_accent</item>
+        <item name="android:windowBackground">@color/kv_background</item>
+        <item name="android:statusBarColor">@color/kv_primary_dark</item>
+    </style>
+</resources>

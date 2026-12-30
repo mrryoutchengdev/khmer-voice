@@ -14,6 +14,11 @@ voxcpm>=2.0.0
 # Gradio Web UI (VoxCPM2 requires Gradio 6.x)
 gradio>=6.0.0,<7.0.0
 
+# REST API Server (for Android APK, Telegram bots, and web clients)
+fastapi>=0.110.0
+uvicorn>=0.29.0
+python-multipart>=0.0.9
+
 # Optional alternative backend (fine-tuned F5-TTS Khmer checkpoints, e.g. REaksaa/F5-TTS-Khmer):
 # f5-tts>=0.1.0
 

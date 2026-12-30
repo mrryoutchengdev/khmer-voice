@@ -5,7 +5,7 @@ from khmer_voice.config import SynthesisOptions, TTSConfig
 from khmer_voice.tts import KhmerTTS, normalize_khmer_text
 from khmer_voice.voices import VoiceManager, VoiceProfile
 
-__version__ = "0.1.2"
+__version__ = "0.2.0"
 
 __all__ = [
     "KhmerTTS",
