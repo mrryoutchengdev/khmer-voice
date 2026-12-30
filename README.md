@@ -1,6 +1,7 @@
 # khmer-voice (សំឡេងខ្មែរ)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-voice/blob/main/notebooks/khmer_voice_colab.ipynb)
+[![Voice Casting Board](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-voice/blob/main/notebooks/voice_casting_board_colab.ipynb)
 [![VoxPocket Story Studio](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-voice/blob/main/notebooks/voxpocket_story_colab.ipynb)
 [![Train Custom Voice](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-voice/blob/main/notebooks/train_custom_khmer_vits.ipynb)
 [![PyPI version](https://img.shields.io/pypi/v/khmer-voice.svg)](https://pypi.org/project/khmer-voice/)
@@ -64,6 +65,7 @@ khmer-voice/
 │   └── RECORDING_GUIDE_KM.md    # Step-by-step Khmer guide (Record -> Colab -> APK)
 ├── notebooks/
 │   ├── khmer_voice_colab.ipynb  # Ready-to-run Google Colab TTS & cloning notebook
+│   ├── voice_casting_board_colab.ipynb # Audition 200 preview voices & assign roles (elder/child/hero/etc.)
 │   ├── voxpocket_story_colab.ipynb # 44.1 kHz Khmer storytelling studio (VoxPocket v6.3, 11 styles)
 │   └── train_custom_khmer_vits.ipynb # Train custom Khmer voice model (VITS -> ONNX)
 ├── tests/
