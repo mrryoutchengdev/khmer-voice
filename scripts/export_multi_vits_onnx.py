@@ -71,6 +71,8 @@ def build_and_export(
     noise_scale_w: float,
     length_scale: float,
 ) -> dict[str, Any]:
+    import khmer_vits.models.commons as kv_commons
+    import khmer_vits.models.synthesizer as kv_synth
     import numpy as np
     import onnx
     import onnxruntime as ort
@@ -78,6 +80,14 @@ def build_and_export(
     from huggingface_hub import hf_hub_download
     from khmer_vits.inference import load_generator
     from khmer_vits.text import normalize_khmer
+
+    def _dynamic_sequence_mask(length: Any, max_length: Any = None) -> Any:
+        max_len = length.max() if max_length is None else max_length
+        x_rng = torch.arange(max_len, dtype=length.dtype, device=length.device)
+        return x_rng.unsqueeze(0) < length.unsqueeze(1)
+
+    kv_commons.sequence_mask = _dynamic_sequence_mask
+    kv_synth.sequence_mask = _dynamic_sequence_mask
 
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"Downloading G_latest.pt from {source_repo}...", flush=True)
@@ -95,8 +105,10 @@ def build_and_export(
 
     norm_text = normalize_khmer(TEST_SENTENCE)
     sample_ids, unknown = tok.encode(norm_text, add_blank=add_blank, return_unknown=True)
+    short_norm = normalize_khmer("សួស្តី!")
+    short_ids = tok.encode(short_norm, add_blank=add_blank)
     print(f"Normalized: {norm_text}", flush=True)
-    print(f"Encoded len={len(sample_ids)}, unknown={unknown}", flush=True)
+    print(f"Encoded len={len(sample_ids)}, short_len={len(short_ids)}, unknown={unknown}", flush=True)
 
     # Confirm our exact speaker table
     speaker_entries = [{"id": idx, "name": name} for idx, name in enumerate(speaker_list)]
@@ -169,25 +181,40 @@ def build_and_export(
     size_mb = onnx_path.stat().st_size / (1024.0 * 1024.0)
     print(f"Exported {onnx_path.name} ({size_mb:.2f} MB)", flush=True)
 
-    # Verify ONNX Runtime on all 6 main speakers + test speed scaling
+    # Verify ONNX Runtime on all 6 main speakers + dynamic length + speed scale
     session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-    verify_results: list[dict[str, Any]] = []
-    for spk_name in MAIN_SPEAKERS:
-        if spk_name not in speaker_list:
-            continue
-        sid_val = speaker_list.index(spk_name)
-        x_np = np.array([sample_ids], dtype=np.int64)
-        l_np = np.array([len(sample_ids)], dtype=np.int64)
+
+    def run_ort(ids_list: list[int], sid_val: int, l_scale: float) -> tuple[float, float, Any]:
+        x_np = np.array([ids_list], dtype=np.int64)
+        l_np = np.array([len(ids_list)], dtype=np.int64)
         s_np = np.array([sid_val], dtype=np.int64)
-        sc_np = np.array([noise_scale, length_scale, noise_scale_w], dtype=np.float32)
+        sc_np = np.array([noise_scale, l_scale, noise_scale_w], dtype=np.float32)
         y_np = np.asarray(
             session.run(None, {"x": x_np, "x_lengths": l_np, "sid": s_np, "scales": sc_np})[0],
             dtype=np.float32,
         ).squeeze()
         if not np.isfinite(y_np).all():
-            raise RuntimeError(f"NaN/Inf in ONNX output for {spk_name}")
-        dur = float(y_np.size) / float(sample_rate)
-        rms = float(np.sqrt(np.mean(y_np**2))) if y_np.size else 0.0
+            raise RuntimeError(f"NaN/Inf in ONNX output for sid={sid_val}")
+        dur_s = float(y_np.size) / float(sample_rate)
+        rms_v = float(np.sqrt(np.mean(y_np**2))) if y_np.size else 0.0
+        return dur_s, rms_v, y_np
+
+    short_dur, short_rms, _ = run_ort(short_ids, default_sid, length_scale)
+    fast_dur, _, _ = run_ort(sample_ids, default_sid, 0.8)
+    slow_dur, _, _ = run_ort(sample_ids, default_sid, 1.25)
+    print(
+        f"Dynamic checks: short={short_dur:.2f}s(rms={short_rms:.4f}) fast={fast_dur:.2f}s slow={slow_dur:.2f}s",
+        flush=True,
+    )
+    if slow_dur <= fast_dur * 1.15:
+        raise RuntimeError(f"length_scale appears frozen: fast={fast_dur:.2f}s slow={slow_dur:.2f}s")
+
+    verify_results: list[dict[str, Any]] = []
+    for spk_name in MAIN_SPEAKERS:
+        if spk_name not in speaker_list:
+            continue
+        sid_val = speaker_list.index(spk_name)
+        dur, rms, y_np = run_ort(sample_ids, sid_val, length_scale)
         if dur < 0.5 or rms < 0.005:
             raise RuntimeError(f"Suspicious output for {spk_name}: dur={dur:.2f}s rms={rms:.4f}")
         verify_results.append(
@@ -195,6 +222,17 @@ def build_and_export(
         )
         write_wav(out_dir / f"test_{spk_name}.wav", y_np, sample_rate)
         print(f"  ORT[{spk_name} sid={sid_val}] dur={dur:.2f}s rms={rms:.4f}", flush=True)
+
+    # Assert variable duration across speakers/sentences (catches baked max_length bugs!)
+    long_min_dur = min(r["duration_s"] for r in verify_results)
+    if long_min_dur <= short_dur * 1.3:
+        raise RuntimeError(f"Sequence length appears frozen: short={short_dur:.2f}s long_min={long_min_dur:.2f}s")
+
+    emit_annotation(
+        "notice",
+        "dynamic_checks_ok",
+        f"short={short_dur:.2f}s fast(0.8)={fast_dur:.2f}s slow(1.25)={slow_dur:.2f}s",
+    )
 
     meta = {
         "model_id": source_repo,
