@@ -37,21 +37,28 @@ data class OfflineVoice(
     val isMale: Boolean = true,
     val basePitchOffset: Float = 0.0f,
     val baseSpeedScale: Float = 1.00f,
-    val baseNoiseScale: Float = 0.50f,
+    val baseNoiseScale: Float = 0.48f,
+    val baseNoiseScaleW: Float = 0.56f,
+    val masteringProfile: VoiceMasteringProfile = VoiceMasteringProfile.NARRATOR,
     val useKhmerNormalizer: Boolean = false,
     val approxSizeLabel: String,
     val creditText: String,
 )
 
 /**
- * 100% offline, on-device multi-character Khmer Text-to-Speech engine powered by ONNX Runtime.
+ * 100% offline, on-device multi-character Khmer Storytelling TTS engine powered by ONNX Runtime.
  *
  * Uses **`khmer_multi_v1.onnx` (22,050 Hz, CC-BY-SA-4.0)** exported from
  * `Lykheang/khmer_vits_tts_v1` (36.6 h Khmer ASR Cultural Dataset by Digital Divide Data).
- * - Single mode stays super simple: 1 Male + 1 Female.
- * - Story / Dialogue mode unlocks all 6 distinct real speakers + character archetypes
- *   (Narrator, Lead Male/Female, Supporting Male/Female, Villain, Elder, Boy/Girl)
- *   from the exact same downloaded ONNX file!
+ *
+ * Storytelling cast separation (zero overlap between Narrator, Lead Male/Prince,
+ * Lead Female/Princess, Elder, and Villain — all from the exact same downloaded file!):
+ * - `អ្នកនិទាន` (Narrator): **speaker 9** (9.6h richest voice, mature warm radio EQ)
+ * - `តួឯកប្រុស` / `ព្រះអង្គម្ចាស់` / `សង្សារប្រុស` (Lead Male): **speaker 5** (7.0h distinct voice!)
+ * - `តួឯកស្រី` / `ព្រះនាង` / `សង្សារស្រី` (Lead Female): **speaker 3** (8.5h silky warm EQ)
+ * - `អ្នកនិទានស្រី` / `តួរងស្រី` (Female Narrator / Support): **speaker 1** (8.3h)
+ * - `លោកតា` / `ព្រះរាជា` / `ឥសី` (Elder Male): **speaker 7** (1.2h mature deep EQ)
+ * - `តួកាច` / `យក្ស` / `តួរងប្រុស` (Villain / Support Male): **speaker 6** (1.8h)
  */
 class OfflineKhmerTts(private val filesDir: File) {
 
@@ -78,7 +85,9 @@ class OfflineKhmerTts(private val filesDir: File) {
             isMale: Boolean,
             basePitchOffset: Float = 0.0f,
             baseSpeedScale: Float = 1.00f,
-            baseNoiseScale: Float = 0.50f,
+            baseNoiseScale: Float = 0.46f,
+            baseNoiseScaleW: Float = 0.56f,
+            masteringProfile: VoiceMasteringProfile = if (isMale) VoiceMasteringProfile.MALE_LEAD else VoiceMasteringProfile.FEMALE_LEAD,
         ) = OfflineVoice(
             id = id,
             packId = MULTI_PACK_ID,
@@ -96,54 +105,94 @@ class OfflineKhmerTts(private val filesDir: File) {
             basePitchOffset = basePitchOffset,
             baseSpeedScale = baseSpeedScale,
             baseNoiseScale = baseNoiseScale,
+            baseNoiseScaleW = baseNoiseScaleW,
+            masteringProfile = masteringProfile,
             useKhmerNormalizer = true,
             approxSizeLabel = "~115 MB",
             creditText = MULTI_CREDIT,
         )
 
-        // Core 2 characters for simple Single mode
-        val MALE_VOICE = multiVoice("male_main", "ប្រុស (Male)", "តួឯកប្រុស", 9L, isMale = true)
-        val FEMALE_VOICE = multiVoice("female_main", "ស្រី (Female)", "តួឯកស្រី", 3L, isMale = false)
+        // Core 2 voices for Single Reading Mode (highest-data speakers)
+        val MALE_VOICE = multiVoice(
+            "male_main", "ប្រុស (អ្នកនិទាន)", "ប្រុស", 9L,
+            isMale = true, basePitchOffset = -0.6f, baseSpeedScale = 0.94f,
+            baseNoiseScale = 0.44f, baseNoiseScaleW = 0.54f,
+            masteringProfile = VoiceMasteringProfile.NARRATOR,
+        )
+        val FEMALE_VOICE = multiVoice(
+            "female_main", "ស្រី (តួឯកស្រី)", "តួឯកស្រី", 3L,
+            isMale = false, basePitchOffset = -0.1f, baseSpeedScale = 0.97f,
+            baseNoiseScale = 0.46f, baseNoiseScaleW = 0.55f,
+            masteringProfile = VoiceMasteringProfile.FEMALE_LEAD,
+        )
 
-        // Full Story Cast (all share the exact same khmer_multi_v1.onnx download!)
+        // Full Khmer Storytelling Cast — Narrator (sid=9) is DISTINCT from Lead Male (sid=5)!
         val NARRATOR_VOICE = multiVoice(
             "narrator", "អ្នកនិទាន", "អ្នកនិទាន", 9L,
-            isMale = true, basePitchOffset = -0.5f, baseSpeedScale = 0.92f, baseNoiseScale = 0.45f,
+            isMale = true, basePitchOffset = -0.9f, baseSpeedScale = 0.89f,
+            baseNoiseScale = 0.40f, baseNoiseScaleW = 0.52f,
+            masteringProfile = VoiceMasteringProfile.NARRATOR,
+        )
+        val NARRATOR_FEMALE_VOICE = multiVoice(
+            "narrator_female", "អ្នកនិទានស្រី", "អ្នកនិទានស្រី", 1L,
+            isMale = false, basePitchOffset = -0.8f, baseSpeedScale = 0.90f,
+            baseNoiseScale = 0.40f, baseNoiseScaleW = 0.52f,
+            masteringProfile = VoiceMasteringProfile.NARRATOR,
+        )
+        val STORY_MALE_VOICE = multiVoice(
+            "story_male", "តួឯកប្រុស / ព្រះអង្គម្ចាស់", "តួឯកប្រុស", 5L,
+            isMale = true, basePitchOffset = 0.0f, baseSpeedScale = 0.97f,
+            baseNoiseScale = 0.46f, baseNoiseScaleW = 0.56f,
+            masteringProfile = VoiceMasteringProfile.MALE_LEAD,
         )
         val SUPPORT_MALE_VOICE = multiVoice(
-            "support_male", "តួរងប្រុស", "តួរងប្រុស", 5L,
-            isMale = true, basePitchOffset = 0.4f, baseSpeedScale = 1.03f, baseNoiseScale = 0.52f,
+            "support_male", "តួរងប្រុស", "តួរងប្រុស", 6L,
+            isMale = true, basePitchOffset = 0.5f, baseSpeedScale = 1.02f,
+            baseNoiseScale = 0.50f, baseNoiseScaleW = 0.58f,
+            masteringProfile = VoiceMasteringProfile.MALE_LEAD,
         )
         val SUPPORT_FEMALE_VOICE = multiVoice(
             "support_female", "តួរងស្រី", "តួរងស្រី", 1L,
-            isMale = false, basePitchOffset = 0.5f, baseSpeedScale = 1.02f, baseNoiseScale = 0.52f,
+            isMale = false, basePitchOffset = 0.5f, baseSpeedScale = 1.01f,
+            baseNoiseScale = 0.48f, baseNoiseScaleW = 0.57f,
+            masteringProfile = VoiceMasteringProfile.FEMALE_LEAD,
         )
         val VILLAIN_VOICE = multiVoice(
-            "villain", "តួកាច", "តួកាច", 6L,
-            isMale = true, basePitchOffset = -1.6f, baseSpeedScale = 0.96f, baseNoiseScale = 0.62f,
+            "villain", "តួកាច / យក្ស", "តួកាច", 6L,
+            isMale = true, basePitchOffset = -1.7f, baseSpeedScale = 0.94f,
+            baseNoiseScale = 0.58f, baseNoiseScaleW = 0.62f,
+            masteringProfile = VoiceMasteringProfile.VILLAIN,
         )
         val ELDER_MALE_VOICE = multiVoice(
-            "elder_male", "លោកតា / ប៉ា", "លោកតា", 7L,
-            isMale = true, basePitchOffset = -2.2f, baseSpeedScale = 0.88f, baseNoiseScale = 0.44f,
+            "elder_male", "លោកតា / ព្រះរាជា / ប៉ា", "លោកតា", 7L,
+            isMale = true, basePitchOffset = -2.0f, baseSpeedScale = 0.86f,
+            baseNoiseScale = 0.40f, baseNoiseScaleW = 0.52f,
+            masteringProfile = VoiceMasteringProfile.ELDER,
         )
         val ELDER_FEMALE_VOICE = multiVoice(
-            "elder_female", "លោកយាយ / ម៉ែ", "លោកយាយ", 1L,
-            isMale = false, basePitchOffset = -1.8f, baseSpeedScale = 0.90f, baseNoiseScale = 0.46f,
+            "elder_female", "លោកយាយ / ព្រះមាតា / ម៉ែ", "លោកយាយ", 1L,
+            isMale = false, basePitchOffset = -1.7f, baseSpeedScale = 0.88f,
+            baseNoiseScale = 0.42f, baseNoiseScaleW = 0.52f,
+            masteringProfile = VoiceMasteringProfile.ELDER,
         )
         val BOY_VOICE = multiVoice(
             "boy", "ក្មេងប្រុស", "ក្មេងប្រុស", 5L,
-            isMale = true, basePitchOffset = 2.8f, baseSpeedScale = 1.08f, baseNoiseScale = 0.56f,
+            isMale = true, basePitchOffset = 2.4f, baseSpeedScale = 1.05f,
+            baseNoiseScale = 0.52f, baseNoiseScaleW = 0.58f,
+            masteringProfile = VoiceMasteringProfile.YOUNG,
         )
         val GIRL_VOICE = multiVoice(
             "girl", "ក្មេងស្រី", "ក្មេងស្រី", 3L,
-            isMale = false, basePitchOffset = 2.8f, baseSpeedScale = 1.08f, baseNoiseScale = 0.56f,
+            isMale = false, basePitchOffset = 2.4f, baseSpeedScale = 1.05f,
+            baseNoiseScale = 0.52f, baseNoiseScaleW = 0.58f,
+            masteringProfile = VoiceMasteringProfile.YOUNG,
         )
 
         val MALE_CAST_POOL: List<OfflineVoice> = listOf(
-            MALE_VOICE,
-            SUPPORT_MALE_VOICE,
-            VILLAIN_VOICE,
+            STORY_MALE_VOICE,
             ELDER_MALE_VOICE,
+            VILLAIN_VOICE,
+            SUPPORT_MALE_VOICE,
         )
         val FEMALE_CAST_POOL: List<OfflineVoice> = listOf(
             FEMALE_VOICE,
@@ -163,7 +212,8 @@ class OfflineKhmerTts(private val filesDir: File) {
             else -> MALE_VOICE
         }
 
-        private val SENTENCE_SPLIT_REGEX = Regex("""(?<=[។៕?!])\s*""")
+        private val SENTENCE_SPLIT_REGEX = Regex("""(?<=[។៕?!…])\s*""")
+        private const val SCENE_BREAK_PAUSE_SEC = 0.82f
     }
 
     private var ortEnv: OrtEnvironment? = null
@@ -329,18 +379,25 @@ class OfflineKhmerTts(private val filesDir: File) {
         return interleaved
     }
 
-    private fun splitSentences(text: String, maxChars: Int = 260): List<String> {
+    private fun splitSentencesWithPauses(text: String, maxChars: Int = 240): List<Pair<String, Float>> {
         val parts = text.split(SENTENCE_SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
-        val out = ArrayList<String>()
+        val out = ArrayList<Pair<String, Float>>()
         for (part in parts) {
-            var remaining = part
+            val pauseAfter = when {
+                part.endsWith("…") -> 0.58f
+                part.endsWith("?") || part.endsWith("!") -> 0.40f
+                part.endsWith("។") || part.endsWith("៕") -> 0.34f
+                else -> 0.28f
+            }
+            val cleanPart = part.replace("…", "។").trim()
+            var remaining = cleanPart
             while (remaining.length > maxChars) {
                 var cut = remaining.lastIndexOf(' ', startIndex = maxChars)
                 if (cut < maxChars / 3) cut = maxChars
-                out.add(remaining.substring(0, cut).trim())
+                out.add(remaining.substring(0, cut).trim() to 0.16f)
                 remaining = remaining.substring(cut).trim()
             }
-            if (remaining.isNotEmpty()) out.add(remaining)
+            if (remaining.isNotEmpty()) out.add(remaining to pauseAfter)
         }
         return out
     }
@@ -352,7 +409,7 @@ class OfflineKhmerTts(private val filesDir: File) {
         voice: OfflineVoice = DEFAULT_VOICE,
         pitchSemitones: Float = 0f,
         speed: Float = 1f,
-        noiseScale: Float = 0.50f,
+        noiseScale: Float = 0.46f,
         masterAudio: Boolean = true,
     ): File {
         val finalSamples = synthesizeSamples(
@@ -361,6 +418,9 @@ class OfflineKhmerTts(private val filesDir: File) {
             pitchSemitones = pitchSemitones,
             speed = speed,
             noiseScale = noiseScale,
+            noiseScaleW = voice.baseNoiseScaleW,
+            sentencePauseScale = 1.15f,
+            roomMixOverride = null,
             masterAudio = masterAudio,
         )
         writePcm16Wav(finalSamples, sampleRate, outputFile)
@@ -368,8 +428,9 @@ class OfflineKhmerTts(private val filesDir: File) {
     }
 
     /**
-     * Synthesize an ordered multi-character dialogue (Female/Male + per-line tone)
-     * into one cohesive, loudness-matched WAV file using the shared ONNX session.
+     * Synthesize an ordered multi-character Khmer story / dialogue into one cohesive,
+     * loudness-matched WAV file with distinct speaker voices, per-role mastering EQ,
+     * dramatic ellipsis pauses, and blank-line scene breaks.
      */
     @Synchronized
     fun synthesizeDialogueToWav(
@@ -387,13 +448,16 @@ class OfflineKhmerTts(private val filesDir: File) {
             onProgress(idx + 1, lines.size, line)
             val combinedPitch = (
                 line.voice.basePitchOffset + line.tone.pitchSemitones + preset.pitchOffset
-            ).coerceIn(-4.8f, 4.8f)
+            ).coerceIn(-4.2f, 4.2f)
             val combinedSpeed = (
                 line.voice.baseSpeedScale * line.tone.speed * preset.speedScale
-            ).coerceIn(0.76f, 1.32f)
+            ).coerceIn(0.76f, 1.28f)
             val combinedNoise = (
                 ((line.voice.baseNoiseScale + line.tone.noiseScale) * 0.5f) + preset.noiseDelta
-            ).coerceIn(0.35f, 0.78f)
+            ).coerceIn(0.32f, 0.72f)
+            val combinedNoiseW = ((line.voice.baseNoiseScaleW + preset.noiseScaleW) * 0.5f)
+                .coerceIn(0.45f, 0.70f)
+
             val samples = try {
                 synthesizeSamples(
                     text = line.text,
@@ -401,6 +465,9 @@ class OfflineKhmerTts(private val filesDir: File) {
                     pitchSemitones = combinedPitch,
                     speed = combinedSpeed,
                     noiseScale = combinedNoise,
+                    noiseScaleW = combinedNoiseW,
+                    sentencePauseScale = preset.pauseScale,
+                    roomMixOverride = preset.roomMix,
                     masterAudio = masterAudio,
                 )
             } catch (_: IllegalArgumentException) {
@@ -410,13 +477,14 @@ class OfflineKhmerTts(private val filesDir: File) {
                 val nextLine = lines[idx + 1]
                 val sameSpeaker = nextLine.voice.id == line.voice.id
                 when {
-                    // Snappy cut-in when arguing/angry (scaled by genre preset)!
+                    nextLine.sceneBreakBefore ->
+                        (SCENE_BREAK_PAUSE_SEC * preset.pauseScale).coerceIn(0.65f, 1.35f)
                     nextLine.tone == DialogueTone.ANGRY || line.tone == DialogueTone.ANGRY ->
                         preset.angryCutInSec
                     nextLine.tone == DialogueTone.TENSE || line.tone == DialogueTone.TENSE ->
                         (0.24f * preset.pauseScale).coerceIn(0.16f, 0.65f)
-                    sameSpeaker -> (0.26f * preset.pauseScale).coerceIn(0.18f, 0.70f)
-                    else -> (line.tone.pauseAfterSec * preset.pauseScale).coerceIn(0.20f, 0.85f)
+                    sameSpeaker -> (0.28f * preset.pauseScale).coerceIn(0.18f, 0.72f)
+                    else -> (line.tone.pauseAfterSec * preset.pauseScale).coerceIn(0.22f, 0.95f)
                 }
             } else {
                 0f
@@ -443,6 +511,9 @@ class OfflineKhmerTts(private val filesDir: File) {
         pitchSemitones: Float,
         speed: Float,
         noiseScale: Float,
+        noiseScaleW: Float,
+        sentencePauseScale: Float,
+        roomMixOverride: Float?,
         masterAudio: Boolean,
     ): FloatArray {
         ensureLoaded(voice)
@@ -453,19 +524,21 @@ class OfflineKhmerTts(private val filesDir: File) {
         val usesSid = "sid" in inputNames && voice.speakerId != null
 
         val prepared = if (voice.useKhmerNormalizer) KhmerTextNormalizer.normalize(text) else text.trim()
-        val sentences = if (voice.useKhmerNormalizer) splitSentences(prepared) else listOf(prepared)
+        val sentencePairs = if (voice.useKhmerNormalizer) {
+            splitSentencesWithPauses(prepared)
+        } else {
+            listOf(prepared to 0.26f)
+        }
 
-        val pieces = ArrayList<FloatArray>()
-        val pauseSamples = (0.24f * sampleRate).roundToInt()
-
+        val pieces = ArrayList<Pair<FloatArray, Int>>(sentencePairs.size)
         val pitchFactor = 2.0.pow(pitchSemitones.toDouble() / 12.0).toFloat()
-        val clampedSpeed = speed.coerceIn(0.6f, 1.8f)
-        // Smooth, balanced VITS tuning (reduces metallic jitter & uneven pacing).
-        val tunedNoiseScale = noiseScale.coerceIn(0.25f, 0.85f)
-        val tunedNoiseScaleW = 0.60f
-        val tunedBaseLength = 1.05f
+        val clampedSpeed = speed.coerceIn(0.65f, 1.65f)
+        // Smooth, balanced VITS tuning: gives Khmer consonants & vowels clear breathing room.
+        val tunedNoiseScale = noiseScale.coerceIn(0.28f, 0.78f)
+        val tunedNoiseScaleW = noiseScaleW.coerceIn(0.45f, 0.72f)
+        val tunedBaseLength = 1.08f
 
-        for (sent in sentences) {
+        for ((sent, basePauseSec) in sentencePairs) {
             val ids = try {
                 tokenize(sent, skipBlankChar = voice.useKhmerNormalizer)
             } catch (_: IllegalArgumentException) {
@@ -482,7 +555,7 @@ class OfflineKhmerTts(private val filesDir: File) {
             }
             val scalesTensor = if (usesNativeScales) {
                 // Compensate VITS duration for pitch resampling so final speaking speed stays exact.
-                val neuralLenScale = ((tunedBaseLength * pitchFactor) / clampedSpeed).coerceIn(0.55f, 1.85f)
+                val neuralLenScale = ((tunedBaseLength * pitchFactor) / clampedSpeed).coerceIn(0.58f, 1.85f)
                 OnnxTensor.createTensor(
                     env,
                     floatArrayOf(tunedNoiseScale, neuralLenScale, tunedNoiseScaleW),
@@ -511,7 +584,8 @@ class OfflineKhmerTts(private val filesDir: File) {
                 sidTensor?.close()
                 scalesTensor?.close()
             }
-            pieces.add(wavePiece)
+            val scaledPause = (basePauseSec * sentencePauseScale).coerceIn(0.16f, 0.95f)
+            pieces.add(wavePiece to (scaledPause * sampleRate).roundToInt())
         }
 
         if (pieces.isEmpty()) {
@@ -519,15 +593,18 @@ class OfflineKhmerTts(private val filesDir: File) {
         }
 
         val combined = if (pieces.size == 1) {
-            pieces[0]
+            pieces[0].first
         } else {
-            val totalLen = pieces.sumOf { it.size } + pauseSamples * (pieces.size - 1)
+            val totalLen = pieces.withIndex().sumOf { (idx, pair) ->
+                pair.first.size + if (idx < pieces.lastIndex) pair.second else 0
+            }
             val out = FloatArray(totalLen)
             var cursor = 0
             for (i in pieces.indices) {
-                pieces[i].copyInto(out, cursor)
-                cursor += pieces[i].size
-                if (i < pieces.lastIndex) cursor += pauseSamples
+                val (wav, pauseLen) = pieces[i]
+                wav.copyInto(out, cursor)
+                cursor += wav.size
+                if (i < pieces.lastIndex) cursor += pauseLen
             }
             out
         }
@@ -536,7 +613,13 @@ class OfflineKhmerTts(private val filesDir: File) {
         val resampleSpeed = if (usesNativeScales) 1f else clampedSpeed
         val adjusted = applyPitchAndSpeedCubic(combined, pitchSemitones, resampleSpeed)
         return if (masterAudio) {
-            AudioMastering.master(adjusted, sampleRate, isMale = voice.isMale)
+            AudioMastering.master(
+                rawSamples = adjusted,
+                sampleRate = sampleRate,
+                isMale = voice.isMale,
+                profile = voice.masteringProfile,
+                roomMixOverride = roomMixOverride,
+            )
         } else {
             adjusted
         }
@@ -624,7 +707,7 @@ class OfflineKhmerTts(private val filesDir: File) {
                     connectTimeout = 30_000
                     readTimeout = 120_000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.10.0")
+                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.11.0")
                 }
                 val code = c.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {

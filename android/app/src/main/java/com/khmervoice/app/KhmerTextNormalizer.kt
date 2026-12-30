@@ -8,6 +8,7 @@ import java.text.Normalizer
  *
  * Converts invisible characters, punctuation, Khmer/Arabic numerals, currencies
  * ($, ៛), percentages (%), and '&' into clean spoken Khmer words before TTS.
+ * Preserves ellipsis (`…`) so the storytelling engine can insert dramatic pauses.
  */
 object KhmerTextNormalizer {
 
@@ -38,6 +39,7 @@ object KhmerTextNormalizer {
         '\t', '\n', '\r'
     )
 
+    private val ELLIPSIS_REGEX = Regex("""\.{3,}|…+""")
     private val THOUSANDS_REGEX = Regex("""(?<![\d.,])\d{1,3}(?:[,.]\d{3})+(?![\d]|[.,]\d)""")
     private val DOLLAR_PREFIX_REGEX = Regex("""\$\s*(\d+(?:[,.]\d{3})*)""")
     private val NUMBER_REGEX = Regex("""\d+""")
@@ -75,13 +77,14 @@ object KhmerTextNormalizer {
 
     fun normalize(text: String): String {
         val nfc = Normalizer.normalize(text, Normalizer.Form.NFC)
-        val cleaned = buildString(nfc.length) {
-            for (ch in nfc) {
+        val withEllipsis = ELLIPSIS_REGEX.replace(nfc, "…")
+        val cleaned = buildString(withEllipsis.length) {
+            for (ch in withEllipsis) {
                 when {
                     ch in INVISIBLE_CHARS || ch in DROP_PUNCT -> Unit
                     ch in '០'..'៩' -> append(('0' + (ch - '០')))
                     ch in SPACE_PUNCT -> append(' ')
-                    ch == '…' || ch == '៚' || ch == '。' -> append('។')
+                    ch == '៚' || ch == '。' -> append('។')
                     ch == '–' || ch == '—' || ch == '‐' || ch == '‑' || ch == '−' -> append('-')
                     ch == '？' -> append('?')
                     ch == '！' -> append('!')

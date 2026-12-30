@@ -139,23 +139,32 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupModeToggle() {
-        binding.modeToggleGroup.check(R.id.btnModeSingle)
+        binding.modeToggleGroup.check(R.id.btnModeDialogue)
+        applyModeUi(dialogue = true)
         binding.modeToggleGroup.addOnButtonCheckedListener { _, buttonId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
-            isDialogueMode = (buttonId == R.id.btnModeDialogue)
-            if (isDialogueMode) {
-                binding.singleControlsContainer.visibility = View.GONE
-                binding.dialogueControlsContainer.visibility = View.VISIBLE
-                binding.inputHeaderLabel.text = "Dialogue Script (សន្ទនាតាមលំដាប់)"
-                binding.khmerTextInput.minLines = 5
-                binding.generateButton.text = getString(R.string.generate_dialogue_btn)
-            } else {
-                binding.singleControlsContainer.visibility = View.VISIBLE
-                binding.dialogueControlsContainer.visibility = View.GONE
-                binding.inputHeaderLabel.text = "Khmer Text (អត្ថបទខ្មែរ)"
-                binding.khmerTextInput.minLines = 3
-                binding.generateButton.text = getString(R.string.generate_offline_btn)
+            applyModeUi(dialogue = (buttonId == R.id.btnModeDialogue))
+        }
+    }
+
+    private fun applyModeUi(dialogue: Boolean) {
+        isDialogueMode = dialogue
+        if (dialogue) {
+            binding.singleControlsContainer.visibility = View.GONE
+            binding.dialogueControlsContainer.visibility = View.VISIBLE
+            binding.inputHeaderLabel.text = "Story Script (អត្ថបទរឿងនិទាន / សន្ទនា)"
+            binding.khmerTextInput.minLines = 5
+            binding.generateButton.text = getString(R.string.generate_dialogue_btn)
+            val currentText = binding.khmerTextInput.text?.toString()?.trim().orEmpty()
+            if (currentText.isEmpty() || currentText == getString(R.string.default_khmer_text)) {
+                binding.khmerTextInput.setText(selectedStoryPreset.sampleScript)
             }
+        } else {
+            binding.singleControlsContainer.visibility = View.VISIBLE
+            binding.dialogueControlsContainer.visibility = View.GONE
+            binding.inputHeaderLabel.text = "Khmer Text (អត្ថបទខ្មែរ)"
+            binding.khmerTextInput.minLines = 3
+            binding.generateButton.text = getString(R.string.generate_offline_btn)
         }
     }
 
@@ -185,19 +194,19 @@ class MainActivity : AppCompatActivity() {
             if (!isChecked) return@addOnButtonCheckedListener
             when (buttonId) {
                 R.id.btnToneHeavy -> {
-                    binding.pitchSlider.value = -2.0f
+                    binding.pitchSlider.value = -1.5f
                     binding.speedSlider.value = 0.95f
                     binding.claritySlider.value = 0.45f
                 }
                 R.id.btnToneLight -> {
-                    binding.pitchSlider.value = 2.0f
+                    binding.pitchSlider.value = 1.5f
                     binding.speedSlider.value = 1.05f
-                    binding.claritySlider.value = 0.55f
+                    binding.claritySlider.value = 0.50f
                 }
                 else -> {
                     binding.pitchSlider.value = 0.0f
-                    binding.speedSlider.value = 1.00f
-                    binding.claritySlider.value = 0.50f
+                    binding.speedSlider.value = 0.95f
+                    binding.claritySlider.value = 0.45f
                 }
             }
         }
@@ -210,14 +219,14 @@ class MainActivity : AppCompatActivity() {
         if (offlineTts.isDownloaded(voice)) {
             val mb = offlineTts.modelSizeMb(voice)
             binding.offlineModelStatus.text = String.format(
-                "%s ready (%.1f MB) — 100%% Offline (ប្រើបានទាំង ២ តួអង្គ!)",
-                voice.shortLabel, mb
+                "%s ready (%.1f MB) — 100%% Offline (6 សំឡេងខុសគ្នា • រឿងនិទាន & សន្ទនា!)",
+                voice.packLabel, mb
             )
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_success))
             binding.downloadModelButton.text = "Re-download ${voice.packLabel}"
         } else {
             binding.offlineModelStatus.text =
-                "${voice.packLabel} not downloaded yet (${voice.approxSizeLabel}). Tap below once to save both Male & Female offline!"
+                "${voice.packLabel} not downloaded yet (${voice.approxSizeLabel}). Tap below once to unlock all 6 offline story voices!"
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_text_muted))
             binding.downloadModelButton.text = "Download ${voice.packLabel} (${voice.approxSizeLabel})"
         }

@@ -3,22 +3,107 @@ package com.khmervoice.app
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
- * Zero-dependency, lightweight broadcast audio mastering pipeline for on-device Khmer TTS.
+ * Character-specific tonal mastering profiles so every role in a Khmer story
+ * (Narrator, Lead Male/Prince, Lead Female/Princess, Elder, Villain, Young)
+ * has a clearly distinct, warm, audiobook-style timbre instead of generic EQ.
+ */
+enum class VoiceMasteringProfile(
+    val lowFreqHz: Double,
+    val lowShelfDb: Double,
+    val mudCutDb: Double,
+    val presenceFreqHz: Double,
+    val presenceDb: Double,
+    val airDeHarshFreqHz: Double,
+    val airDeHarshDb: Double,
+    val defaultRoomMix: Float,
+) {
+    /** Warm, mature radio-storyteller chest with smooth anti-buzz top end. */
+    NARRATOR(
+        lowFreqHz = 150.0,
+        lowShelfDb = 2.4,
+        mudCutDb = -1.3,
+        presenceFreqHz = 2900.0,
+        presenceDb = 2.0,
+        airDeHarshFreqHz = 6800.0,
+        airDeHarshDb = -2.4,
+        defaultRoomMix = 0.06f,
+    ),
+    /** Clear, distinct, youthful-mature lead male (Prince / Hero / Boyfriend). */
+    MALE_LEAD(
+        lowFreqHz = 175.0,
+        lowShelfDb = 1.4,
+        mudCutDb = -0.8,
+        presenceFreqHz = 3200.0,
+        presenceDb = 2.2,
+        airDeHarshFreqHz = 7200.0,
+        airDeHarshDb = -1.8,
+        defaultRoomMix = 0.03f,
+    ),
+    /** Silky, warm, gentle lead female (Princess / Heroine / Girlfriend). */
+    FEMALE_LEAD(
+        lowFreqHz = 230.0,
+        lowShelfDb = 1.2,
+        mudCutDb = -0.6,
+        presenceFreqHz = 3100.0,
+        presenceDb = 1.6,
+        airDeHarshFreqHz = 6500.0,
+        airDeHarshDb = -2.4,
+        defaultRoomMix = 0.035f,
+    ),
+    /** Deeper, older, calm authority for Grandpa/King/Grandma/Mother. */
+    ELDER(
+        lowFreqHz = 140.0,
+        lowShelfDb = 2.8,
+        mudCutDb = -1.5,
+        presenceFreqHz = 2600.0,
+        presenceDb = 1.1,
+        airDeHarshFreqHz = 5800.0,
+        airDeHarshDb = -3.0,
+        defaultRoomMix = 0.05f,
+    ),
+    /** Focused, darker edge for Villain / Giant / Rival. */
+    VILLAIN(
+        lowFreqHz = 145.0,
+        lowShelfDb = 2.2,
+        mudCutDb = -0.4,
+        presenceFreqHz = 2400.0,
+        presenceDb = 2.4,
+        airDeHarshFreqHz = 6400.0,
+        airDeHarshDb = -1.8,
+        defaultRoomMix = 0.04f,
+    ),
+    /** Bright, light clarity for children/young roles. */
+    YOUNG(
+        lowFreqHz = 260.0,
+        lowShelfDb = -0.5,
+        mudCutDb = 0.0,
+        presenceFreqHz = 3600.0,
+        presenceDb = 2.0,
+        airDeHarshFreqHz = 7800.0,
+        airDeHarshDb = -1.4,
+        defaultRoomMix = 0.02f,
+    ),
+}
+
+/**
+ * Zero-dependency, lightweight broadcast / audiobook mastering pipeline for on-device Khmer TTS.
  *
- * Processing chain (runs in ~1–3 ms on phone CPU at 22,050 Hz):
+ * Processing chain (runs in ~2–5 ms on phone CPU at 22,050 Hz):
  *  1. Trim excessive leading/trailing silence (keeps a 25 ms cushion).
  *  2. 75 Hz high-pass filter (removes DC offset and sub-bass rumble).
- *  3. Subtle low-shelf warmth EQ (180 Hz; warmer for male, lighter for female).
- *  4. Presence peaking EQ (3.2 kHz, +2.0 dB) for crisp Khmer consonants/vowels.
- *  5. Gentle high-shelf de-harsh filter (7.5 kHz, -1.5 dB) to tame VITS vocoder hiss.
+ *  3. Per-character [VoiceMasteringProfile] EQ: low-shelf warmth + 320 Hz mud cut +
+ *     Khmer consonant presence + high-shelf VITS buzz smoothing.
+ *  4. Gentle audiobook dynamic compressor (2.2:1 soft leveling) so quiet endings stay clear.
+ *  5. Subtle damped early-reflection booth warmth (0–8% mix) so voices feel natural, not sterile.
  *  6. RMS loudness normalization (target 0.17) + smooth tanh soft-limiter (ceiling 0.95).
- *  7. Cosine fade-in (12 ms) and fade-out (20 ms) to prevent clicks/pops.
+ *  7. Cosine fade-in (12 ms) and fade-out (24 ms) to prevent clicks/pops.
  */
 object AudioMastering {
 
@@ -109,12 +194,14 @@ object AudioMastering {
     }
 
     /**
-     * Polish synthesized mono speech waveform in-place / returning trimmed mastered samples.
+     * Polish synthesized mono speech waveform with per-character studio mastering.
      */
     fun master(
         rawSamples: FloatArray,
         sampleRate: Int,
         isMale: Boolean,
+        profile: VoiceMasteringProfile = if (isMale) VoiceMasteringProfile.MALE_LEAD else VoiceMasteringProfile.FEMALE_LEAD,
+        roomMixOverride: Float? = null,
         targetRms: Float = 0.17f,
     ): FloatArray {
         if (rawSamples.isEmpty()) return rawSamples
@@ -125,37 +212,98 @@ object AudioMastering {
         // 1. Sub-bass & DC rumble removal
         Biquad.highPass(sampleRate, 75.0).process(trimmed)
 
-        // 2. Gentle tonal shaping (body warmth + Khmer consonant clarity + tame vocoder buzz)
-        val warmthDb = if (isMale) 1.8 else 0.6
-        val warmthFreq = if (isMale) 165.0 else 220.0
-        Biquad.lowShelf(sampleRate, warmthFreq, warmthDb).process(trimmed)
+        // 2. Per-character tonal shaping (body warmth + mud cleanup + consonant presence + anti-buzz)
+        Biquad.lowShelf(sampleRate, profile.lowFreqHz, profile.lowShelfDb).process(trimmed)
+        if (abs(profile.mudCutDb) > 0.05) {
+            Biquad.peaking(sampleRate, 320.0, profile.mudCutDb, q = 1.2).process(trimmed)
+        }
 
         val nyquist = sampleRate * 0.5
-        if (nyquist > 3800.0) {
-            Biquad.peaking(sampleRate, 3200.0, 2.0, q = 1.0).process(trimmed)
+        if (nyquist > profile.presenceFreqHz + 600.0) {
+            Biquad.peaking(sampleRate, profile.presenceFreqHz, profile.presenceDb, q = 1.0).process(trimmed)
         }
-        if (nyquist > 8200.0) {
-            Biquad.highShelf(sampleRate, 7500.0, -1.6).process(trimmed)
+        if (nyquist > profile.airDeHarshFreqHz + 700.0) {
+            Biquad.highShelf(sampleRate, profile.airDeHarshFreqHz, profile.airDeHarshDb).process(trimmed)
         }
 
-        // 3. RMS loudness normalization with safe gain cap
+        // 3. Gentle audiobook dynamic compression (levels soft Khmer endings & loud peaks)
+        applyGentleCompressor(trimmed, sampleRate)
+
+        // 4. Subtle damped studio-booth early reflections (keeps speech crisp, adds natural air)
+        val roomMix = (roomMixOverride ?: profile.defaultRoomMix).coerceIn(0f, 0.10f)
+        val withAir = if (roomMix > 0.005f) applyStudioAir(trimmed, sampleRate, roomMix) else trimmed
+
+        // 5. RMS loudness normalization with safe gain cap
         var sumSq = 0.0
-        for (s in trimmed) {
+        for (s in withAir) {
             sumSq += (s * s).toDouble()
         }
-        val rms = sqrt(sumSq / trimmed.size).toFloat()
+        val rms = sqrt(sumSq / withAir.size).toFloat()
         if (rms > 1e-4f) {
             val gain = (targetRms / rms).coerceIn(0.4f, 4.5f)
-            for (i in trimmed.indices) {
-                val amplified = trimmed[i] * gain
-                // Smooth soft limiter above 0.80 so peaks stay warm and clip-free.
-                trimmed[i] = softLimit(amplified)
+            for (i in withAir.indices) {
+                withAir[i] = softLimit(withAir[i] * gain)
             }
         }
 
-        // 4. Short cosine fade-in/out to eliminate clicks at utterance boundaries
-        applyFade(trimmed, fadeInSamples = (sampleRate * 0.012).toInt(), fadeOutSamples = (sampleRate * 0.020).toInt())
-        return trimmed
+        // 6. Smooth cosine fade-in/out to eliminate clicks at utterance boundaries
+        applyFade(
+            withAir,
+            fadeInSamples = (sampleRate * 0.012).toInt(),
+            fadeOutSamples = (sampleRate * 0.024).toInt(),
+        )
+        return withAir
+    }
+
+    /**
+     * Gentle feedforward RMS-style compressor (threshold 0.18, ratio 2.2:1)
+     * tailored for calm storytelling and audiobooks.
+     */
+    private fun applyGentleCompressor(
+        samples: FloatArray,
+        sampleRate: Int,
+        threshold: Float = 0.18f,
+        ratio: Float = 2.2f,
+    ) {
+        val attackCoeff = exp(-1.0 / (0.010 * sampleRate)).toFloat()
+        val releaseCoeff = exp(-1.0 / (0.120 * sampleRate)).toFloat()
+        val slope = 1f - 1f / ratio
+        var env = 0f
+        for (i in samples.indices) {
+            val x = samples[i]
+            val level = abs(x)
+            env = if (level > env) {
+                attackCoeff * env + (1f - attackCoeff) * level
+            } else {
+                releaseCoeff * env + (1f - releaseCoeff) * level
+            }
+            if (env > threshold) {
+                val gain = (threshold / env).toDouble().pow(slope.toDouble()).toFloat()
+                samples[i] = x * gain
+            }
+        }
+    }
+
+    /**
+     * Ultra-subtle damped studio-booth early reflections (19 ms & 31 ms taps).
+     * Adds organic storytelling presence without muddy echo.
+     */
+    private fun applyStudioAir(samples: FloatArray, sampleRate: Int, wetMix: Float): FloatArray {
+        val tap1 = (sampleRate * 0.019).toInt().coerceAtLeast(1)
+        val tap2 = (sampleRate * 0.031).toInt().coerceAtLeast(1)
+        if (samples.size <= tap2) return samples
+        val out = FloatArray(samples.size)
+        var lpState = 0f
+        for (i in samples.indices) {
+            val dry = samples[i]
+            val d1 = if (i >= tap1) samples[i - tap1] else 0f
+            val d2 = if (i >= tap2) samples[i - tap2] else 0f
+            val early = 0.65f * d1 + 0.35f * d2
+            // One-pole low-pass damping so reflections stay warm and never sibilant
+            lpState = 0.60f * lpState + 0.40f * early
+            out[i] = dry + wetMix * lpState
+        }
+        return out
     }
 
     private fun trimSilence(samples: FloatArray, sampleRate: Int, threshold: Float = 0.004f): FloatArray {
