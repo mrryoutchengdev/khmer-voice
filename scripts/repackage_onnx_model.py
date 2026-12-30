@@ -1,0 +1,193 @@
+"""Repackage / mirror ``sengtha/khmer-tts-female-v2`` ONNX files into a new Hugging Face model repo.
+
+Preserves required CC-BY-SA-4.0 attribution to both ``sengtha/khmer-tts-female-v2``
+and the DDD-Cambodia speech corpus.
+
+Usage (requires ``pip install huggingface_hub`` and ``HF_TOKEN`` or ``hf auth login``):
+    python scripts/repackage_onnx_model.py --target-repo mrryoutchengdev/khmer-voice-tts-small --upload
+    # Or prepare local files only without uploading:
+    python scripts/repackage_onnx_model.py --target-repo mrryoutchengdev/khmer-voice-tts-small --out-dir ./model_export
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+from pathlib import Path
+
+SOURCE_REPO = "sengtha/khmer-tts-female-v2"
+SOURCE_FILES = ("khmer_tts_v3.onnx", "tts_meta.json", "config.json")
+
+
+def build_model_card(target_repo: str, model_title: str, model_filename: str) -> str:
+    return f"""---
+language:
+  - km
+license: cc-by-sa-4.0
+tags:
+  - khmer
+  - text-to-speech
+  - tts
+  - vits
+  - onnx
+  - onnxruntime
+  - on-device
+  - android
+base_model: {SOURCE_REPO}
+---
+
+# {model_title}
+
+On-device offline **Khmer Text-to-Speech (TTS)** VITS model packaged in ONNX format for **[{target_repo.split('/')[0]}/khmer-voice](https://github.com/mrryoutchengdev/khmer-voice)** (Android APK & lightweight CPU inference).
+
+## Files
+
+| File | Description |
+| :--- | :--- |
+| `{model_filename}` | Tuned VITS ONNX model (`length_scale=1.15`, `noise_scale=0.5`, `noise_scale_w=0.6`, 22,050 Hz mono) |
+| `tts_meta.json` | Grapheme vocabulary, blank symbol (`@`), and sample rate metadata |
+| `config.json` | Original model training configuration |
+
+## Quick Usage (ONNX Runtime)
+
+```python
+import json
+import numpy as np
+import onnxruntime as ort
+import soundfile as sf
+
+meta = json.load(open("tts_meta.json", encoding="utf-8"))
+id_of = {{ch: i for i, ch in enumerate(meta["vocab"])}}
+blank = id_of[meta["blank"]]
+
+def encode(text: str) -> list[int]:
+    ids = [id_of[c] for c in text if c in id_of]
+    if not meta.get("add_blank", True):
+        return ids
+    out = [blank]
+    for idx in ids:
+        out.extend([idx, blank])
+    return out
+
+session = ort.InferenceSession("{model_filename}")
+x = np.array([encode("សួស្តី កម្ពុជា!")], dtype=np.int64)
+x_len = np.array([x.shape[1]], dtype=np.int64)
+audio = session.run(None, {{"x": x, "x_lengths": x_len}})[0]
+sf.write("out.wav", np.asarray(audio).squeeze(), meta["sample_rate"])
+```
+
+## Android Integration (`khmer-voice`)
+
+Direct file URLs for `OfflineKhmerTts.kt`:
+- Model: `https://huggingface.co/{target_repo}/resolve/main/{model_filename}`
+- Metadata: `https://huggingface.co/{target_repo}/resolve/main/tts_meta.json`
+
+## Attribution & License
+
+This repository repackages and mirrors the ONNX export from **[{SOURCE_REPO}](https://huggingface.co/{SOURCE_REPO})**, which was trained on the **DDD-Cambodia** speech corpus using Coqui TTS / VITS (Kim et al., 2021).
+
+- **Changes made:** Repackaged for `khmer-voice` on-device Android integration with updated repository naming and model card documentation.
+- **License:** **CC-BY-SA-4.0** (matching the upstream model and DDD-Cambodia corpus; any further derivatives must preserve attribution and ShareAlike terms).
+"""
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Clone/repackage sengtha/khmer-tts-female-v2 ONNX files into a new HF repo."
+    )
+    parser.add_argument(
+        "--target-repo",
+        required=True,
+        help="Target Hugging Face repo ID, e.g. mrryoutchengdev/khmer-voice-tts-small",
+    )
+    parser.add_argument(
+        "--model-title",
+        default="",
+        help="Human-friendly title for the README model card.",
+    )
+    parser.add_argument(
+        "--model-filename",
+        default="model.onnx",
+        help="Filename for the exported ONNX model in the new repo (default: model.onnx).",
+    )
+    parser.add_argument(
+        "--out-dir",
+        default="./model_export",
+        help="Local staging directory (default: ./model_export).",
+    )
+    parser.add_argument(
+        "--private",
+        action="store_true",
+        help="Create the target Hugging Face repo as private.",
+    )
+    parser.add_argument(
+        "--upload",
+        action="store_true",
+        help="Create the target Hugging Face repo and upload files automatically.",
+    )
+    args = parser.parse_args()
+
+    try:
+        from huggingface_hub import HfApi, hf_hub_download
+    except ImportError as exc:
+        raise ImportError(
+            "Install huggingface_hub first: pip install huggingface_hub"
+        ) from exc
+
+    target_repo = args.target_repo.strip()
+    if "/" not in target_repo:
+        raise ValueError("--target-repo must be in '<owner>/<repo>' format.")
+    model_title = args.model_title.strip() or target_repo.split("/", 1)[1]
+    model_filename = args.model_filename.strip()
+    if not model_filename.endswith(".onnx"):
+        raise ValueError("--model-filename must end with '.onnx'.")
+
+    out_dir = Path(args.out_dir).expanduser().resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    print(f"Downloading source files from {SOURCE_REPO}...")
+    for fname in SOURCE_FILES:
+        try:
+            cached = Path(hf_hub_download(repo_id=SOURCE_REPO, filename=fname))
+        except Exception as exc:
+            if fname == "config.json":
+                print(f"Skipping optional {fname}: {exc}")
+                continue
+            raise
+        dest_name = model_filename if fname == "khmer_tts_v3.onnx" else fname
+        dest_path = out_dir / dest_name
+        shutil.copy2(cached, dest_path)
+        size_mb = dest_path.stat().st_size / (1024.0 * 1024.0)
+        print(f"  Staged {dest_name} ({size_mb:.2f} MB)")
+
+    card = build_model_card(target_repo, model_title, model_filename)
+    readme_path = out_dir / "README.md"
+    readme_path.write_text(card, encoding="utf-8")
+    print(f"  Wrote CC-BY-SA-4.0 model card to {readme_path}")
+
+    if args.upload:
+        token = os.getenv("HF_TOKEN") or None
+        api = HfApi(token=token)
+        api.create_repo(
+            repo_id=target_repo,
+            repo_type="model",
+            private=args.private,
+            exist_ok=True,
+        )
+        print(f"Uploading {out_dir} to https://huggingface.co/{target_repo} ...")
+        api.upload_folder(
+            repo_id=target_repo,
+            repo_type="model",
+            folder_path=str(out_dir),
+            commit_message=f"Repackage {SOURCE_REPO} ONNX model for khmer-voice (CC-BY-SA-4.0)",
+        )
+        print("Upload complete!")
+
+    print("\nAndroid OfflineKhmerTts.kt URLs:")
+    print(f'  MODEL_URL = "https://huggingface.co/{target_repo}/resolve/main/{model_filename}"')
+    print(f'  META_URL  = "https://huggingface.co/{target_repo}/resolve/main/tts_meta.json"')
+
+
+if __name__ == "__main__":
+    main()
