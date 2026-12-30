@@ -375,6 +375,7 @@ class OfflineKhmerTts(private val filesDir: File) {
     fun synthesizeDialogueToWav(
         lines: List<DialogueLine>,
         outputFile: File,
+        preset: StoryPreset = StoryPreset.STORYTELLING,
         masterAudio: Boolean = true,
         onProgress: (current: Int, total: Int, line: DialogueLine) -> Unit = { _, _, _ -> },
     ): File {
@@ -384,9 +385,15 @@ class OfflineKhmerTts(private val filesDir: File) {
         val rendered = ArrayList<Pair<FloatArray, Int>>(lines.size)
         for ((idx, line) in lines.withIndex()) {
             onProgress(idx + 1, lines.size, line)
-            val combinedPitch = (line.voice.basePitchOffset + line.tone.pitchSemitones).coerceIn(-4.5f, 4.5f)
-            val combinedSpeed = (line.voice.baseSpeedScale * line.tone.speed).coerceIn(0.78f, 1.30f)
-            val combinedNoise = ((line.voice.baseNoiseScale + line.tone.noiseScale) * 0.5f).coerceIn(0.35f, 0.78f)
+            val combinedPitch = (
+                line.voice.basePitchOffset + line.tone.pitchSemitones + preset.pitchOffset
+            ).coerceIn(-4.8f, 4.8f)
+            val combinedSpeed = (
+                line.voice.baseSpeedScale * line.tone.speed * preset.speedScale
+            ).coerceIn(0.76f, 1.32f)
+            val combinedNoise = (
+                ((line.voice.baseNoiseScale + line.tone.noiseScale) * 0.5f) + preset.noiseDelta
+            ).coerceIn(0.35f, 0.78f)
             val samples = try {
                 synthesizeSamples(
                     text = line.text,
@@ -403,11 +410,13 @@ class OfflineKhmerTts(private val filesDir: File) {
                 val nextLine = lines[idx + 1]
                 val sameSpeaker = nextLine.voice.id == line.voice.id
                 when {
-                    // Snappy cut-in when arguing/tense!
-                    nextLine.tone == DialogueTone.ANGRY || line.tone == DialogueTone.ANGRY -> 0.18f
-                    nextLine.tone == DialogueTone.TENSE || line.tone == DialogueTone.TENSE -> 0.24f
-                    sameSpeaker -> 0.26f
-                    else -> line.tone.pauseAfterSec
+                    // Snappy cut-in when arguing/angry (scaled by genre preset)!
+                    nextLine.tone == DialogueTone.ANGRY || line.tone == DialogueTone.ANGRY ->
+                        preset.angryCutInSec
+                    nextLine.tone == DialogueTone.TENSE || line.tone == DialogueTone.TENSE ->
+                        (0.24f * preset.pauseScale).coerceIn(0.16f, 0.65f)
+                    sameSpeaker -> (0.26f * preset.pauseScale).coerceIn(0.18f, 0.70f)
+                    else -> (line.tone.pauseAfterSec * preset.pauseScale).coerceIn(0.20f, 0.85f)
                 }
             } else {
                 0f
@@ -615,7 +624,7 @@ class OfflineKhmerTts(private val filesDir: File) {
                     connectTimeout = 30_000
                     readTimeout = 120_000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.9.0")
+                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.10.0")
                 }
                 val code = c.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {

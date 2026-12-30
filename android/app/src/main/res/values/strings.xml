@@ -27,6 +27,7 @@
     <string name="mode_dialogue_btn">សន្ទនា / សាច់រឿង</string>
     <string name="generate_dialogue_btn">Generate Story (បង្កើតសាច់រឿងតាមលំដាប់)</string>
     <string name="dialogue_hint">តួអង្គអូតូ៖ អ្នកនិទាន, តួឯកប្រុស, តួឯកស្រី, តួរងប្រុស, តួរងស្រី, តួកាច, លោកតា, លោកយាយ, ក្មេងប្រុស/ស្រី — ឬឈ្មោះផ្ទាល់ខ្លួន (ឧ. សុខ:, បូផា:) + tag [ធ្ងន់/តឹង/ខឹង/ស្រាល]!</string>
+    <string name="story_preset_label">ប្រភេទមាតិកា (រឿងនិទាន / ផតខាស / ឈ្លោះ / ខ្មោច / ព័ត៌មាន / កុមារ)</string>
     <string name="dialogue_sample_btn">គំរូសាច់រឿង</string>
     <string name="dialogue_auto_btn">អូតូរៀបតួអង្គ</string>
     <string name="dialogue_auto_tone_label">អូតូរកអារម្មណ៍ (តឹង/ធ្ងន់/ស្រាល/ខឹង)</string>

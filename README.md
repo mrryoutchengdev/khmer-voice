@@ -157,6 +157,7 @@ Download the latest ready-to-install **`khmer-voice.apk`** directly from [GitHub
 - **Full Automatic Story Cast Mode (`DialogueScript.kt`):** Switch to **`សន្ទនា / សាច់រឿង`** to produce complete multi-character Khmer stories offline (all 6 real speakers from `khmer_multi_v1.onnx`, zero extra download!):
   - **Built-in Distinct Roles:** `អ្នកនិទាន` (Narrator), `តួឯកប្រុស` (Lead Male), `តួឯកស្រី` (Lead Female), `តួរងប្រុស` (Supporting Male), `តួរងស្រី` (Supporting Female), `តួកាច` (Villain), `លោកតា`/`ប៉ា` (Elder Male), `លោកយាយ`/`ម៉ែ` (Elder Female), `ក្មេងប្រុស` (Boy), and `ក្មេងស្រី` (Girl).
   - **Auto-Cast for Custom Names & Raw Stories (`អូតូរៀបតួអង្គ`):** Custom character names (e.g., `សុខ:`, `បូផា:`, `វិសាល:`) automatically receive consistent distinct voices throughout the story, narration sentences route to `អ្នកនិទាន`, and mood tags (`[ធ្ងន់]`, `[តឹង]`, `[ខឹង]`, `[ស្រាល]`) layer cleanly with snappy interruption pauses for arguing scenes.
+  - **6 Genre / Format Presets (`StoryPreset.kt`):** `រឿងនិទាន` (Storytelling), `ផតខាស` (Podcast), `រឿងឈ្លោះ / ភាគ` (Drama), `រឿងខ្មោច / អាថ៌កំបាំង` (Horror), `ព័ត៌មាន / ចំណេះដឹង` (News), and `រឿងកុមារ / អប់រំ` (Kids) — each tunes pace, pitch, smoothness, turn-taking pauses, and includes a matching 1-tap sample script!
 - **One-Click Model Workflows (GitHub Actions):**
   - `export_multi_vits_onnx.yml` (`scripts/export_multi_vits_onnx.py`) — dynamic multi-speaker VITS ONNX export + verification.
   - `mirror_hf_model.yml` (`scripts/repackage_onnx_model.py`) — female model mirror & HF model card refresh.

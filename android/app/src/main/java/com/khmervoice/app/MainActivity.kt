@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
 
     private var remoteVoiceIds = mutableListOf("male_deep", "female_light")
     private var selectedOfflineVoice: OfflineVoice = OfflineKhmerTts.DEFAULT_VOICE
+    private var selectedStoryPreset: StoryPreset = StoryPreset.STORYTELLING
     private var isDialogueMode: Boolean = false
     private var selectedRefUri: Uri? = null
     private var lastAudioFile: File? = null
@@ -57,6 +58,9 @@ class MainActivity : AppCompatActivity() {
         selectedOfflineVoice = OfflineKhmerTts.voiceById(
             prefs.getString("offline_voice_id", OfflineKhmerTts.DEFAULT_VOICE.id)
         )
+        selectedStoryPreset = StoryPreset.fromId(
+            prefs.getString("story_preset_id", StoryPreset.STORYTELLING.id)
+        )
 
         binding.serverUrlInput.setText(prefs.getString("server_url", ""))
         binding.apiKeyInput.setText(prefs.getString("api_key", ""))
@@ -64,6 +68,7 @@ class MainActivity : AppCompatActivity() {
         setupModeToggle()
         setupVoiceToggle()
         setupToneToggle()
+        setupStoryPresetSpinner()
         refreshOfflineModelStatus()
 
         binding.pitchSlider.addOnChangeListener { _, value, _ ->
@@ -78,8 +83,8 @@ class MainActivity : AppCompatActivity() {
 
         binding.downloadModelButton.setOnClickListener { downloadOfflineModel() }
         binding.sampleDialogueButton.setOnClickListener {
-            binding.khmerTextInput.setText(DialogueScript.SAMPLE_SCRIPT)
-            binding.resultStatus.text = "Loaded 6-line story sample (អ្នកនិទាន, តួឯក, តួរង, តួកាច, លោកតា). Tap Generate!"
+            binding.khmerTextInput.setText(selectedStoryPreset.sampleScript)
+            binding.resultStatus.text = "Loaded ${selectedStoryPreset.shortLabel} sample! Tap Generate Story."
         }
         binding.autoFormatDialogueButton.setOnClickListener {
             val raw = binding.khmerTextInput.text?.toString().orEmpty()
@@ -111,6 +116,26 @@ class MainActivity : AppCompatActivity() {
         binding.generateRemoteButton.setOnClickListener { generateRemoteSpeech() }
         binding.pickAudioButton.setOnClickListener { pickAudioLauncher.launch("audio/*") }
         binding.cloneButton.setOnClickListener { cloneViaRemote() }
+    }
+
+    private fun setupStoryPresetSpinner() {
+        val presets = StoryPreset.entries
+        val labels = presets.map { it.displayName }
+        binding.storyPresetSpinner.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, labels
+        )
+        val initialIdx = presets.indexOfFirst { it.id == selectedStoryPreset.id }.coerceAtLeast(0)
+        binding.storyPresetSpinner.setSelection(initialIdx, false)
+        binding.storyPresetSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val chosen = presets[position]
+                selectedStoryPreset = chosen
+                prefs.edit().putString("story_preset_id", chosen.id).apply()
+                binding.resultStatus.text = "Preset: ${chosen.shortLabel} (tap គំរូសាច់រឿង for matching example)"
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
     }
 
     private fun setupModeToggle() {
@@ -211,6 +236,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnToneLight.isEnabled = !busy
         binding.sampleDialogueButton.isEnabled = !busy
         binding.autoFormatDialogueButton.isEnabled = !busy
+        binding.storyPresetSpinner.isEnabled = !busy
         binding.autoToneSwitch.isEnabled = !busy
         binding.masterSwitch.isEnabled = !busy
         binding.generateRemoteButton.isEnabled = !busy
@@ -314,27 +340,29 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val mastering = binding.masterSwitch.isChecked
-        setBusy(true, "Generating dialogue (1/${lines.size})...")
+        val preset = selectedStoryPreset
+        setBusy(true, "Generating ${preset.shortLabel} (1/${lines.size})...")
         executor.execute {
             try {
                 val t0 = SystemClock.elapsedRealtime()
                 val dir = File(cacheDir, "audio").apply { mkdirs() }
-                val outFile = File(dir, "khmer_dialogue.wav")
+                val outFile = File(dir, "khmer_${preset.id}.wav")
                 offlineTts.synthesizeDialogueToWav(
                     lines = lines,
                     outputFile = outFile,
+                    preset = preset,
                     masterAudio = mastering,
                 ) { cur, total, line ->
                     runOnUiThread {
                         binding.resultStatus.text =
-                            "Generating $cur/$total: ${line.displayRole} [${line.tone.khmerLabel}]..."
+                            "Generating $cur/$total (${preset.shortLabel}): ${line.displayRole} [${line.tone.khmerLabel}]..."
                     }
                 }
                 val elapsed = (SystemClock.elapsedRealtime() - t0) / 1000.0
                 runOnUiThread {
                     handleAudioReady(
                         outFile,
-                        String.format("Generated %d-line story offline in %.2fs", lines.size, elapsed)
+                        String.format("Generated %s (%d lines) offline in %.2fs", preset.shortLabel, lines.size, elapsed)
                     )
                 }
             } catch (e: Exception) {
