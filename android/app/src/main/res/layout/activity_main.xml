@@ -261,6 +261,32 @@
                     android:valueFrom="0.75"
                     android:valueTo="1.5" />
 
+                <TextView
+                    android:id="@+id/clarityLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/clarity_label_default"
+                    android:textColor="@color/kv_text_muted"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/claritySlider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="0.05"
+                    android:value="0.50"
+                    android:valueFrom="0.30"
+                    android:valueTo="0.75" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/masterSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="@string/master_switch_label"
+                    android:textColor="@color/kv_text"
+                    android:textSize="13sp" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/generateButton"
                     android:layout_width="match_parent"

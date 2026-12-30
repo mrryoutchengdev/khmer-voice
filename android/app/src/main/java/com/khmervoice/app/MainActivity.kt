@@ -70,6 +70,9 @@ class MainActivity : AppCompatActivity() {
         binding.speedSlider.addOnChangeListener { _, value, _ ->
             binding.speedLabel.text = String.format("Speed: %.2fx", value)
         }
+        binding.claritySlider.addOnChangeListener { _, value, _ ->
+            binding.clarityLabel.text = String.format("ភាពរស់រវើក (Smoothness): %.2f", value)
+        }
 
         binding.downloadModelButton.setOnClickListener { downloadOfflineModel() }
         binding.generateButton.setOnClickListener { generateOfflineSpeech() }
@@ -119,14 +122,17 @@ class MainActivity : AppCompatActivity() {
                 R.id.btnToneHeavy -> {
                     binding.pitchSlider.value = -2.0f
                     binding.speedSlider.value = 0.95f
+                    binding.claritySlider.value = 0.45f
                 }
                 R.id.btnToneLight -> {
                     binding.pitchSlider.value = 2.0f
                     binding.speedSlider.value = 1.05f
+                    binding.claritySlider.value = 0.55f
                 }
                 else -> {
                     binding.pitchSlider.value = 0.0f
                     binding.speedSlider.value = 1.00f
+                    binding.claritySlider.value = 0.50f
                 }
             }
         }
@@ -161,6 +167,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnToneHeavy.isEnabled = !busy
         binding.btnToneNormal.isEnabled = !busy
         binding.btnToneLight.isEnabled = !busy
+        binding.masterSwitch.isEnabled = !busy
         binding.generateRemoteButton.isEnabled = !busy
         binding.cloneButton.isEnabled = !busy
         binding.connectButton.isEnabled = !busy
@@ -212,6 +219,8 @@ class MainActivity : AppCompatActivity() {
         }
         val pitch = binding.pitchSlider.value
         val speed = binding.speedSlider.value
+        val clarity = binding.claritySlider.value
+        val mastering = binding.masterSwitch.isChecked
         setBusy(true, "Generating ${voice.shortLabel} Khmer speech offline...")
         executor.execute {
             try {
@@ -224,6 +233,8 @@ class MainActivity : AppCompatActivity() {
                     voice = voice,
                     pitchSemitones = pitch,
                     speed = speed,
+                    noiseScale = clarity,
+                    masterAudio = mastering,
                 )
                 val elapsed = (SystemClock.elapsedRealtime() - t0) / 1000.0
                 runOnUiThread {

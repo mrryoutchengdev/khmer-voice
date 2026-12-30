@@ -290,6 +290,8 @@ class OfflineKhmerTts(private val filesDir: File) {
         voice: OfflineVoice = DEFAULT_VOICE,
         pitchSemitones: Float = 0f,
         speed: Float = 1f,
+        noiseScale: Float = 0.50f,
+        masterAudio: Boolean = true,
     ): File {
         ensureLoaded(voice)
         val env = ortEnv ?: error("ONNX Runtime environment unavailable.")
@@ -302,7 +304,14 @@ class OfflineKhmerTts(private val filesDir: File) {
         val sentences = if (voice.useKhmerNormalizer) splitSentences(prepared) else listOf(prepared)
 
         val pieces = ArrayList<FloatArray>()
-        val pauseSamples = (0.22f * sampleRate).roundToInt()
+        val pauseSamples = (0.24f * sampleRate).roundToInt()
+
+        val pitchFactor = 2.0.pow(pitchSemitones.toDouble() / 12.0).toFloat()
+        val clampedSpeed = speed.coerceIn(0.6f, 1.8f)
+        // Smooth, balanced VITS tuning (reduces metallic jitter & uneven pacing).
+        val tunedNoiseScale = noiseScale.coerceIn(0.25f, 0.85f)
+        val tunedNoiseScaleW = 0.60f
+        val tunedBaseLength = 1.05f
 
         for (sent in sentences) {
             val ids = try {
@@ -320,10 +329,11 @@ class OfflineKhmerTts(private val filesDir: File) {
                 null
             }
             val scalesTensor = if (usesNativeScales) {
-                val neuralLenScale = (defaultLengthScale / speed.coerceIn(0.5f, 2.0f)).coerceIn(0.5f, 2.0f)
+                // Compensate VITS duration for pitch resampling so final speaking speed stays exact.
+                val neuralLenScale = ((tunedBaseLength * pitchFactor) / clampedSpeed).coerceIn(0.55f, 1.85f)
                 OnnxTensor.createTensor(
                     env,
-                    floatArrayOf(defaultNoiseScale, neuralLenScale, defaultNoiseScaleW),
+                    floatArrayOf(tunedNoiseScale, neuralLenScale, tunedNoiseScaleW),
                 )
             } else {
                 null
@@ -370,32 +380,49 @@ class OfflineKhmerTts(private val filesDir: File) {
             out
         }
 
-        // When the model supports native VITS length_scale, only resample for non-zero pitch shifts.
-        val resampleSpeed = if (usesNativeScales) 1f else speed
-        val adjusted = applyPitchAndSpeed(combined, pitchSemitones, resampleSpeed)
-        writePcm16Wav(adjusted, sampleRate, outputFile)
+        // When native VITS length_scale handled speed + pitch compensation, resample only by pitchFactor.
+        val resampleSpeed = if (usesNativeScales) 1f else clampedSpeed
+        val adjusted = applyPitchAndSpeedCubic(combined, pitchSemitones, resampleSpeed)
+        val finalSamples = if (masterAudio) {
+            AudioMastering.master(adjusted, sampleRate, isMale = (voice.id == MALE_VOICE.id))
+        } else {
+            adjusted
+        }
+        writePcm16Wav(finalSamples, sampleRate, outputFile)
         return outputFile
     }
 
-    private fun applyPitchAndSpeed(
+    /**
+     * High-quality 4-point Catmull-Rom cubic interpolation resampling.
+     * Preserves consonant crispness much better than linear interpolation.
+     */
+    private fun applyPitchAndSpeedCubic(
         samples: FloatArray,
         pitchSemitones: Float,
         speed: Float,
     ): FloatArray {
-        if (samples.isEmpty()) return samples
+        val n = samples.size
+        if (n < 4) return samples
         val pitchFactor = 2.0.pow(pitchSemitones.toDouble() / 12.0)
-        val rateRatio = (speed.toDouble() * pitchFactor).coerceIn(0.4, 2.5)
+        val rateRatio = (speed.toDouble() * pitchFactor).coerceIn(0.5, 2.2)
         if (kotlin.math.abs(rateRatio - 1.0) < 1e-3) return samples
 
-        val newLen = (samples.size / rateRatio).roundToInt().coerceAtLeast(1)
+        val newLen = (n / rateRatio).roundToInt().coerceAtLeast(1)
         val out = FloatArray(newLen)
-        val maxIdx = samples.size - 1
+        val maxIdx = n - 1
         for (i in 0 until newLen) {
             val pos = i * rateRatio
-            val idx0 = pos.toInt().coerceIn(0, maxIdx)
-            val idx1 = (idx0 + 1).coerceAtMost(maxIdx)
-            val frac = (pos - idx0).toFloat()
-            out[i] = samples[idx0] * (1f - frac) + samples[idx1] * frac
+            val idx1 = pos.toInt().coerceIn(0, maxIdx)
+            val t = (pos - idx1).toFloat()
+            val p0 = samples[(idx1 - 1).coerceAtLeast(0)]
+            val p1 = samples[idx1]
+            val p2 = samples[(idx1 + 1).coerceAtMost(maxIdx)]
+            val p3 = samples[(idx1 + 2).coerceAtMost(maxIdx)]
+            val a = -0.5f * p0 + 1.5f * p1 - 1.5f * p2 + 0.5f * p3
+            val b = p0 - 2.5f * p1 + 2.0f * p2 - 0.5f * p3
+            val c = -0.5f * p0 + 0.5f * p2
+            val d = p1
+            out[i] = ((a * t + b) * t + c) * t + d
         }
         return out
     }
@@ -447,7 +474,7 @@ class OfflineKhmerTts(private val filesDir: File) {
                     connectTimeout = 30_000
                     readTimeout = 120_000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.6.0")
+                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.7.0")
                 }
                 val code = c.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {

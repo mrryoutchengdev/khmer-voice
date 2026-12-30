@@ -152,7 +152,8 @@ Download the latest ready-to-install **`khmer-voice.apk`** directly from [GitHub
   - **ប្រុស (Male)** — `m-adt2-0002` (9.64h training audio, 22.05 kHz)
   - **ស្រី (Female)** — `f-adt2-0002` (8.51h training audio, 22.05 kHz)
   - Exported from **`Lykheang/khmer_vits_tts_v1`** (36.6h Khmer ASR Cultural Dataset by Digital Divide Data, **CC-BY-SA-4.0**) with **native neural speed scaling (`length_scale`)**, multi-sentence pauses, and built-in **Khmer numeral/currency/percent normalizer** (`KhmerTextNormalizer.kt`).
-- **1-Tap Heavy / Normal / Light Tone Options:** Switch between **`ធ្ងន់` (Deep/Heavy: -2.0 st, 0.95x)**, **`ធម្មជាតិ` (Normal: 0.0 st, 1.00x)**, and **`ស្រាល` (Light/Soft: +2.0 st, 1.05x)**, plus Pitch & Speed sliders for fine-tuning.
+- **1-Tap Heavy / Normal / Light Tone Options:** Switch between **`ធ្ងន់` (Deep/Heavy: -2.0 st, 0.95x)**, **`ធម្មជាតិ` (Normal: 0.0 st, 1.00x)**, and **`ស្រាល` (Light/Soft: +2.0 st, 1.05x)** with **neural VITS speed compensation** (so deep/light voices keep natural speaking speed!) and **4-point Catmull-Rom cubic resampling**.
+- **On-Device Studio Mastering (`AudioMastering.kt`):** Tuned VITS smoothness (`noise_scale=0.50`, `noise_scale_w=0.60`, `length_scale=1.05`), 75 Hz high-pass, warmth + 3.2 kHz Khmer clarity EQ, 7.5 kHz de-harsh shelf, RMS loudness normalization (`0.17`), soft limiter, silence trimming, and click-free fades — toggleable directly in the app.
 - **One-Click Model Workflows (GitHub Actions):**
   - `export_multi_vits_onnx.yml` (`scripts/export_multi_vits_onnx.py`) — dynamic multi-speaker VITS ONNX export + verification.
   - `mirror_hf_model.yml` (`scripts/repackage_onnx_model.py`) — female model mirror & HF model card refresh.
