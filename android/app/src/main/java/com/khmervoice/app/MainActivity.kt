@@ -71,12 +71,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val pickCustomOnnxLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) importCustomOnnxFile(uri)
+    }
+
+    private val pickCustomMetaLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) importCustomMetaFile(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         offlineTts = OfflineKhmerTts(filesDir)
+        offlineTts.useCustomModel = prefs.getBoolean("use_custom_model", false) && offlineTts.isCustomInstalled()
         selectedStoryPreset = StoryPreset.fromId(
             prefs.getString("story_preset_id", StoryPreset.STORYTELLING.id)
         )
@@ -86,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         setupRemoteVoiceAdapter(remoteVoiceIds)
         setupStoryPresetSpinner()
         binding.khmerTextInput.setText(selectedStoryPreset.sampleScript)
+        setupCustomModelControls()
         refreshOfflineModelStatus()
 
         binding.downloadModelButton.setOnClickListener { downloadOfflineModel() }
@@ -112,9 +126,9 @@ class MainActivity : AppCompatActivity() {
             val isHidden = binding.remoteContainer.visibility == View.GONE
             binding.remoteContainer.visibility = if (isHidden) View.VISIBLE else View.GONE
             binding.toggleRemoteButton.text = if (isHidden) {
-                "Optional: Remote Server / Voice Cloning (VoxCPM2) ▴"
+                "Optional: Custom Model (.onnx) / Remote Server ▴"
             } else {
-                "Optional: Remote Server / Voice Cloning (VoxCPM2) ▾"
+                "Optional: Custom Model (.onnx) / Remote Server ▾"
             }
         }
         binding.connectButton.setOnClickListener { testRemoteConnection() }
@@ -143,10 +157,113 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupCustomModelControls() {
+        binding.pickCustomOnnxButton.setOnClickListener {
+            pickCustomOnnxLauncher.launch(arrayOf("*/*"))
+        }
+        binding.pickCustomMetaButton.setOnClickListener {
+            pickCustomMetaLauncher.launch(arrayOf("application/json", "*/*"))
+        }
+        binding.removeCustomModelButton.setOnClickListener {
+            offlineTts.clearCustomModel()
+            prefs.edit().putBoolean("use_custom_model", false).apply()
+            binding.useCustomModelSwitch.isChecked = false
+            refreshOfflineModelStatus()
+            binding.resultStatus.text = "បានលុបម៉ូដែលផ្ទាល់ខ្លួន — ត្រឡប់មកប្រើ 6 សំឡេងដើមវិញ។"
+        }
+        binding.useCustomModelSwitch.setOnCheckedChangeListener { _, checked ->
+            if (checked && !offlineTts.isCustomInstalled()) {
+                binding.useCustomModelSwitch.isChecked = false
+                binding.customModelStatusText.text = "សូមជ្រើសទាំង .onnx និង .json ជាមុនសិន!"
+                return@setOnCheckedChangeListener
+            }
+            offlineTts.useCustomModel = checked
+            prefs.edit().putBoolean("use_custom_model", checked).apply()
+            refreshOfflineModelStatus()
+        }
+    }
+
+    private fun importCustomOnnxFile(uri: Uri) {
+        startGenerationProgress("កំពុងនាំចូល custom_voice.onnx...", initialPct = 1, capPct = 90)
+        setBusy(true, "កំពុងនាំចូលឯកសារ .onnx...")
+        executor.execute {
+            try {
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Could not open selected .onnx file.")
+                val mb = offlineTts.importCustomOnnx(input)
+                runOnUiThread {
+                    finishGenerationProgress("នាំចូល .onnx រួចរាល់ (100%)!")
+                    refreshOfflineModelStatus()
+                    setBusy(false, String.format("នាំចូល .onnx រួច (%.1f MB)!", mb))
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    stopGenerationProgressOnError()
+                    binding.customModelStatusText.text = "កំហុស .onnx៖ ${e.message}"
+                    setBusy(false, "នាំចូល .onnx បរាជ័យ៖ ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun importCustomMetaFile(uri: Uri) {
+        startGenerationProgress("កំពុងនាំចូល custom_voice_meta.json...", initialPct = 1, capPct = 85)
+        setBusy(true, "កំពុងនាំចូលឯកសារ .json...")
+        executor.execute {
+            try {
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Could not open selected .json file.")
+                val id = offlineTts.importCustomMeta(input)
+                runOnUiThread {
+                    finishGenerationProgress("នាំចូល .json រួចរាល់ (100%)!")
+                    refreshOfflineModelStatus()
+                    setBusy(false, "នាំចូល meta JSON ($id) រួច!")
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    stopGenerationProgressOnError()
+                    binding.customModelStatusText.text = "កំហុស .json៖ ${e.message}"
+                    setBusy(false, "នាំចូល .json បរាជ័យ៖ ${e.message}")
+                }
+            }
+        }
+    }
+
     private fun refreshOfflineModelStatus() {
         val voice = OfflineKhmerTts.DEFAULT_VOICE
-        binding.offlineCreditText.text = voice.creditText
+        val hasOnnx = offlineTts.hasCustomOnnx()
+        val hasMeta = offlineTts.hasCustomMeta()
+        val customReady = hasOnnx && hasMeta
 
+        binding.customModelStatusText.text = when {
+            customReady -> String.format(
+                "រួចរាល់៖ %s (%.1f MB) • បើកកុងតាក់ខាងក្រោមដើម្បីប្រើ!",
+                offlineTts.customModelLabel(),
+                offlineTts.customModelSizeMb(),
+            )
+            hasOnnx -> "បានជ្រើស .onnx រួច • នៅខ្វះឯកសារ .json!"
+            hasMeta -> "បានជ្រើស .json រួច • នៅខ្វះឯកសារ .onnx!"
+            else -> "មិនទាន់បញ្ចូលម៉ូដែលផ្ទាល់ខ្លួនទេ (ជ្រើស .onnx + .json ពី Colab Step 7)។"
+        }
+        binding.useCustomModelSwitch.isEnabled = customReady
+        binding.removeCustomModelButton.visibility = if (hasOnnx || hasMeta) View.VISIBLE else View.GONE
+        if (binding.useCustomModelSwitch.isChecked != (offlineTts.useCustomModel && customReady)) {
+            binding.useCustomModelSwitch.isChecked = offlineTts.useCustomModel && customReady
+        }
+
+        if (offlineTts.useCustomModel && customReady) {
+            binding.offlineCreditText.text = "Custom Model: ${offlineTts.customModelLabel()} (100% Offline ONNX)."
+            binding.offlineModelStatus.text = String.format(
+                "កំពុងប្រើ៖ ម៉ូដែលសំឡេងផ្ទាល់ខ្លួន «%s» (%.1f MB) — 100%% Offline!",
+                offlineTts.customModelLabel(),
+                offlineTts.customModelSizeMb(),
+            )
+            binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_success))
+            binding.downloadModelButton.text = "ទាញយកឡើងវិញ (Re-download Story Pack)"
+            return
+        }
+
+        binding.offlineCreditText.text = voice.creditText
         if (offlineTts.isDownloaded(voice)) {
             val mb = offlineTts.modelSizeMb(voice)
             binding.offlineModelStatus.text = String.format(
@@ -228,6 +345,10 @@ class MainActivity : AppCompatActivity() {
         binding.storyPresetSpinner.isEnabled = !busy
         binding.autoToneSwitch.isEnabled = !busy
         binding.masterSwitch.isEnabled = !busy
+        binding.pickCustomOnnxButton.isEnabled = !busy
+        binding.pickCustomMetaButton.isEnabled = !busy
+        binding.useCustomModelSwitch.isEnabled = !busy && offlineTts.isCustomInstalled()
+        binding.removeCustomModelButton.isEnabled = !busy
         binding.generateRemoteButton.isEnabled = !busy
         binding.cloneButton.isEnabled = !busy
         binding.connectButton.isEnabled = !busy
@@ -276,8 +397,8 @@ class MainActivity : AppCompatActivity() {
             binding.resultStatus.text = "សូមបញ្ចូលសាច់រឿង ឬចុច «គំរូសាច់រឿង»។"
             return
         }
-        if (!offlineTts.isDownloaded(OfflineKhmerTts.DEFAULT_VOICE)) {
-            binding.resultStatus.text = "សូមចុចទាញយកសំឡេងរឿងនិទាន (Story Pack) តែម្ដងជាមុនសិន!"
+        if (!offlineTts.isActiveEngineReady()) {
+            binding.resultStatus.text = "សូមចុចទាញយកសំឡេងរឿងនិទាន (Story Pack) ឬបញ្ចូលម៉ូដែលផ្ទាល់ខ្លួនជាមុនសិន!"
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
             return
         }

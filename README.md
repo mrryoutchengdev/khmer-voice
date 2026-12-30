@@ -56,6 +56,9 @@ khmer-voice/
 │   ├── prepare_khmer_dataset.py # Custom Khmer VITS dataset tool (split / build / validate)
 │   ├── export_custom_vits_onnx.py # Export trained G_latest.pt -> APK-compatible dynamic ONNX
 │   └── generate_sample_voices.py # Optional VoxCPM2 Voice Design preset generator
+├── dataset_starter/
+│   ├── transcripts_template.csv # 30 ready-to-record Khmer storytelling sentences
+│   └── RECORDING_GUIDE_KM.md    # Step-by-step Khmer guide (Record -> Colab -> APK)
 ├── notebooks/
 │   ├── khmer_voice_colab.ipynb  # Ready-to-run Google Colab TTS & cloning notebook
 │   └── train_custom_khmer_vits.ipynb # Train custom Khmer voice model (VITS -> ONNX)

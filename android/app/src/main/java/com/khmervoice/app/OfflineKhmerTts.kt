@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
@@ -214,6 +215,13 @@ class OfflineKhmerTts(private val filesDir: File) {
 
         private val SENTENCE_SPLIT_REGEX = Regex("""(?<=[។៕?!…])\s*""")
         private const val SCENE_BREAK_PAUSE_SEC = 0.82f
+
+        private const val CUSTOM_PACK_ID = "custom_v1"
+        private const val CUSTOM_PACK_LABEL = "Custom Voice Model (My ONNX)"
+        private const val CUSTOM_DIR = "custom_voice"
+        private const val CUSTOM_MODEL_FILE = "custom_voice.onnx"
+        private const val CUSTOM_META_FILE = "custom_voice_meta.json"
+        private const val CUSTOM_CREDIT = "Custom trained Khmer VITS model imported locally (100% Offline)."
     }
 
     private var ortEnv: OrtEnvironment? = null
@@ -224,15 +232,104 @@ class OfflineKhmerTts(private val filesDir: File) {
     private var blankId: Long = 0L
     private var unkId: Long? = null
     private var doLowerCase: Boolean = false
+    private var numSpeakers: Int = 1
     private var defaultNoiseScale: Float = 0.667f
     private var defaultLengthScale: Float = 1.0f
     private var defaultNoiseScaleW: Float = 0.8f
     var sampleRate: Int = DEFAULT_SAMPLE_RATE
         private set
 
+    var useCustomModel: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                close()
+            }
+        }
+
     private fun modelDir(voice: OfflineVoice): File = File(filesDir, "models/${voice.dirName}")
     private fun modelFile(voice: OfflineVoice): File = File(modelDir(voice), voice.modelFileName)
     private fun metaFile(voice: OfflineVoice): File = File(modelDir(voice), voice.metaFileName)
+
+    private fun customDir(): File = File(filesDir, "models/$CUSTOM_DIR")
+    private fun customModelFile(): File = File(customDir(), CUSTOM_MODEL_FILE)
+    private fun customMetaFile(): File = File(customDir(), CUSTOM_META_FILE)
+
+    fun hasCustomOnnx(): Boolean = customModelFile().let { it.isFile && it.length() > 1_000_000L }
+    fun hasCustomMeta(): Boolean = customMetaFile().let { it.isFile && it.length() > 10L }
+    fun isCustomInstalled(): Boolean = hasCustomOnnx() && hasCustomMeta()
+
+    fun customModelSizeMb(): Double {
+        val mf = customModelFile()
+        return if (mf.isFile) mf.length() / (1024.0 * 1024.0) else 0.0
+    }
+
+    fun customModelLabel(): String {
+        if (!hasCustomMeta()) return "My Voice"
+        return try {
+            val meta = JSONObject(customMetaFile().readText(Charsets.UTF_8))
+            meta.optString("model_id", "My Voice").ifBlank { "My Voice" }
+        } catch (_: Exception) {
+            "My Voice"
+        }
+    }
+
+    fun importCustomOnnx(input: InputStream): Double {
+        val dir = customDir().apply { mkdirs() }
+        val tmp = File(dir, "$CUSTOM_MODEL_FILE.tmp")
+        val dest = customModelFile()
+        try {
+            input.use { src ->
+                FileOutputStream(tmp).use { out ->
+                    src.copyTo(out, bufferSize = 32 * 1024)
+                }
+            }
+            require(tmp.length() > 1_000_000L) { "Selected .onnx file looks too small/invalid." }
+            if (dest.exists()) dest.delete()
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+            }
+            close()
+            return dest.length() / (1024.0 * 1024.0)
+        } finally {
+            if (tmp.exists()) tmp.delete()
+        }
+    }
+
+    fun importCustomMeta(input: InputStream): String {
+        val dir = customDir().apply { mkdirs() }
+        val text = input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val json = JSONObject(text)
+        val vocab = json.optJSONArray("vocab")
+        require(vocab != null && vocab.length() >= 10) { "Meta JSON must contain a valid 'vocab' array." }
+        customMetaFile().writeText(text, Charsets.UTF_8)
+        close()
+        return json.optString("model_id", "My Voice").ifBlank { "My Voice" }
+    }
+
+    fun clearCustomModel() {
+        useCustomModel = false
+        customDir().deleteRecursively()
+        close()
+    }
+
+    fun isActiveEngineReady(): Boolean =
+        if (useCustomModel && isCustomInstalled()) true else isDownloaded(DEFAULT_VOICE)
+
+    private fun resolveVoice(baseVoice: OfflineVoice): OfflineVoice {
+        if (useCustomModel && isCustomInstalled()) {
+            return baseVoice.copy(
+                packId = CUSTOM_PACK_ID,
+                packLabel = CUSTOM_PACK_LABEL,
+                dirName = CUSTOM_DIR,
+                modelFileName = CUSTOM_MODEL_FILE,
+                metaFileName = CUSTOM_META_FILE,
+                creditText = CUSTOM_CREDIT,
+            )
+        }
+        return baseVoice
+    }
 
     fun isDownloaded(voice: OfflineVoice = DEFAULT_VOICE): Boolean {
         val mf = modelFile(voice)
@@ -250,6 +347,7 @@ class OfflineKhmerTts(private val filesDir: File) {
         for (v in AVAILABLE_VOICES) {
             if (isDownloaded(v)) seen.add(v.packLabel)
         }
+        if (isCustomInstalled()) seen.add(CUSTOM_PACK_LABEL)
         return seen.toList()
     }
 
@@ -306,14 +404,15 @@ class OfflineKhmerTts(private val filesDir: File) {
 
     @Synchronized
     fun ensureLoaded(voice: OfflineVoice = DEFAULT_VOICE) {
-        if (session != null && loadedPackId == voice.packId && vocabMap.isNotEmpty()) return
-        check(isDownloaded(voice)) { "${voice.packLabel} is not downloaded yet." }
+        val active = resolveVoice(voice)
+        if (session != null && loadedPackId == active.packId && vocabMap.isNotEmpty()) return
+        check(isDownloaded(active)) { "${active.packLabel} is not downloaded yet." }
 
-        if (loadedPackId != voice.packId) {
+        if (loadedPackId != active.packId) {
             close()
         }
 
-        val meta = JSONObject(metaFile(voice).readText(Charsets.UTF_8))
+        val meta = JSONObject(metaFile(active).readText(Charsets.UTF_8))
         val map = HashMap<String, Long>()
         val vocabArr = meta.optJSONArray("vocab")
         if (vocabArr != null) {
@@ -338,6 +437,7 @@ class OfflineKhmerTts(private val filesDir: File) {
             null
         }
         doLowerCase = meta.optBoolean("do_lower_case", false)
+        numSpeakers = (meta.optJSONArray("speakers")?.length() ?: 1).coerceAtLeast(1)
         sampleRate = meta.optInt("sample_rate", DEFAULT_SAMPLE_RATE)
         defaultNoiseScale = meta.optDouble("default_noise_scale", 0.667).toFloat()
         defaultLengthScale = meta.optDouble("default_length_scale", 1.0).toFloat()
@@ -348,8 +448,8 @@ class OfflineKhmerTts(private val filesDir: File) {
             setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
         }
         ortEnv = env
-        session = env.createSession(modelFile(voice).absolutePath, opts)
-        loadedPackId = voice.packId
+        session = env.createSession(modelFile(active).absolutePath, opts)
+        loadedPackId = active.packId
     }
 
     fun tokenize(text: String, skipBlankChar: Boolean = false): LongArray {
@@ -576,7 +676,9 @@ class OfflineKhmerTts(private val filesDir: File) {
             val xTensor = OnnxTensor.createTensor(env, arrayOf(ids))
             val lenTensor = OnnxTensor.createTensor(env, longArrayOf(ids.size.toLong()))
             val sidTensor = if (usesSid) {
-                OnnxTensor.createTensor(env, longArrayOf(voice.speakerId ?: 0L))
+                val rawSid = voice.speakerId ?: 0L
+                val safeSid = rawSid.mod(numSpeakers.toLong().coerceAtLeast(1L))
+                OnnxTensor.createTensor(env, longArrayOf(safeSid))
             } else {
                 null
             }
@@ -734,7 +836,7 @@ class OfflineKhmerTts(private val filesDir: File) {
                     connectTimeout = 30_000
                     readTimeout = 120_000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.12.0")
+                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.13.0")
                 }
                 val code = c.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {
