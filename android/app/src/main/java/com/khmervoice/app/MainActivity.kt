@@ -4,8 +4,10 @@ import android.content.Intent
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -25,13 +27,21 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var offlineTts: OfflineKhmerTts
     private val executor = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("khmer_voice_prefs", MODE_PRIVATE) }
 
-    private var voiceIds = mutableListOf("male_deep", "female_light")
+    private var remoteVoiceIds = mutableListOf("male_deep", "female_light")
     private var selectedRefUri: Uri? = null
     private var lastAudioFile: File? = null
     private var mediaPlayer: MediaPlayer? = null
+
+    private val tonePresets = listOf(
+        Triple("Female — Natural (ស្រីធម្មជាតិ)", 0.0f, 1.0f),
+        Triple("Female — Light & Bright (ស្រាលស្រទន់)", 2.0f, 1.05f),
+        Triple("Male — Deeper Pitch (ប្រុសធ្ងន់)", -3.5f, 1.0f),
+        Triple("Narrator — Calm (និទានរឿង)", -1.0f, 0.90f),
+    )
 
     private val pickAudioLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -48,25 +58,149 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        offlineTts = OfflineKhmerTts(filesDir)
+
         binding.serverUrlInput.setText(prefs.getString("server_url", ""))
         binding.apiKeyInput.setText(prefs.getString("api_key", ""))
-        setupVoiceAdapter(voiceIds)
+        setupRemoteVoiceAdapter(remoteVoiceIds)
+        setupToneSpinner()
+        refreshOfflineModelStatus()
 
         binding.pitchSlider.addOnChangeListener { _, value, _ ->
-            binding.pitchLabel.text = String.format("Pitch: %+.1f st", value)
+            binding.pitchLabel.text = String.format("Pitch / Tone: %+.1f st", value)
         }
         binding.speedSlider.addOnChangeListener { _, value, _ ->
             binding.speedLabel.text = String.format("Speed: %.2fx", value)
         }
 
-        binding.connectButton.setOnClickListener { testConnection() }
-        binding.openBrowserButton.setOnClickListener { openServerInBrowser() }
-        binding.generateButton.setOnClickListener { generateSpeech() }
-        binding.pickAudioButton.setOnClickListener { pickAudioLauncher.launch("audio/*") }
-        binding.cloneButton.setOnClickListener { cloneAndSpeak() }
+        binding.downloadModelButton.setOnClickListener { downloadOfflineModel() }
+        binding.generateButton.setOnClickListener { generateOfflineSpeech() }
         binding.playPauseButton.setOnClickListener { togglePlayback() }
         binding.shareButton.setOnClickListener { shareAudio() }
+
+        binding.toggleRemoteButton.setOnClickListener {
+            val isHidden = binding.remoteContainer.visibility == View.GONE
+            binding.remoteContainer.visibility = if (isHidden) View.VISIBLE else View.GONE
+            binding.toggleRemoteButton.text = if (isHidden) {
+                "Optional: Remote Server / Voice Cloning (VoxCPM2) ▴"
+            } else {
+                "Optional: Remote Server / Voice Cloning (VoxCPM2) ▾"
+            }
+        }
+        binding.connectButton.setOnClickListener { testRemoteConnection() }
+        binding.generateRemoteButton.setOnClickListener { generateRemoteSpeech() }
+        binding.pickAudioButton.setOnClickListener { pickAudioLauncher.launch("audio/*") }
+        binding.cloneButton.setOnClickListener { cloneViaRemote() }
     }
+
+    private fun setupToneSpinner() {
+        val labels = tonePresets.map { it.first }
+        binding.toneSpinner.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, labels
+        )
+        binding.toneSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val (_, pitch, speed) = tonePresets[position]
+                binding.pitchSlider.value = pitch
+                binding.speedSlider.value = speed
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+    }
+
+    private fun refreshOfflineModelStatus() {
+        if (offlineTts.isDownloaded()) {
+            val mb = offlineTts.modelSizeMb()
+            binding.offlineModelStatus.text = String.format(
+                "Ready on device (%.1f MB) — 100%% Offline, zero server needed!", mb
+            )
+            binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_success))
+            binding.downloadModelButton.text = "Re-download Offline Model"
+        } else {
+            binding.offlineModelStatus.text =
+                "Model not downloaded yet. Tap below once to save it on your phone, then use 100% offline forever!"
+            binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_text_muted))
+            binding.downloadModelButton.text = getString(R.string.download_model_btn)
+        }
+    }
+
+    private fun setBusy(busy: Boolean, message: String? = null) {
+        binding.loadingBar.visibility = if (busy) View.VISIBLE else View.GONE
+        binding.generateButton.isEnabled = !busy
+        binding.downloadModelButton.isEnabled = !busy
+        binding.generateRemoteButton.isEnabled = !busy
+        binding.cloneButton.isEnabled = !busy
+        binding.connectButton.isEnabled = !busy
+        if (message != null) {
+            binding.resultStatus.text = message
+        }
+    }
+
+    private fun downloadOfflineModel() {
+        binding.downloadProgressBar.visibility = View.VISIBLE
+        binding.downloadProgressBar.progress = 0
+        setBusy(true, "Starting one-time offline model download...")
+        executor.execute {
+            try {
+                offlineTts.downloadModel { label, pct ->
+                    runOnUiThread {
+                        binding.offlineModelStatus.text = label
+                        binding.downloadProgressBar.progress = pct
+                    }
+                }
+                runOnUiThread {
+                    binding.downloadProgressBar.visibility = View.GONE
+                    refreshOfflineModelStatus()
+                    setBusy(false, "Offline model ready! Tap Generate Speech Offline.")
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    binding.downloadProgressBar.visibility = View.GONE
+                    binding.offlineModelStatus.text = "Download failed: ${e.message}"
+                    binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
+                    setBusy(false, "Download failed. Check internet & retry.")
+                }
+            }
+        }
+    }
+
+    private fun generateOfflineSpeech() {
+        val text = binding.khmerTextInput.text?.toString()?.trim().orEmpty()
+        if (text.isEmpty()) {
+            binding.resultStatus.text = "Please enter Khmer text."
+            return
+        }
+        if (!offlineTts.isDownloaded()) {
+            binding.resultStatus.text = "Tap 'Download Offline Model' once first!"
+            binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
+            return
+        }
+        val pitch = binding.pitchSlider.value
+        val speed = binding.speedSlider.value
+        setBusy(true, "Generating Khmer speech on your phone...")
+        executor.execute {
+            try {
+                val t0 = SystemClock.elapsedRealtime()
+                val dir = File(cacheDir, "audio").apply { mkdirs() }
+                val outFile = File(dir, "khmer_offline.wav")
+                offlineTts.synthesizeToWav(text, outFile, pitchSemitones = pitch, speed = speed)
+                val elapsed = (SystemClock.elapsedRealtime() - t0) / 1000.0
+                runOnUiThread {
+                    handleAudioReady(
+                        outFile,
+                        String.format("Generated 100%% offline in %.2fs", elapsed)
+                    )
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    setBusy(false, "Offline TTS error: ${e.message}")
+                }
+            }
+        }
+    }
+
+    // --- Optional Remote Server (VoxCPM2 2B Voice Cloning) ---
 
     private fun normalizedBaseUrl(): String {
         val raw = binding.serverUrlInput.text?.toString()?.trim().orEmpty().trimEnd('/')
@@ -79,39 +213,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun apiKey(): String = binding.apiKeyInput.text?.toString()?.trim().orEmpty()
 
-    private fun setupVoiceAdapter(items: List<String>) {
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items)
-        binding.voiceSpinner.adapter = adapter
+    private fun setupRemoteVoiceAdapter(items: List<String>) {
+        binding.voiceSpinner.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, items
+        )
     }
 
-    private fun setBusy(busy: Boolean, message: String? = null) {
-        binding.loadingBar.visibility = if (busy) View.VISIBLE else View.GONE
-        binding.generateButton.isEnabled = !busy
-        binding.cloneButton.isEnabled = !busy
-        binding.connectButton.isEnabled = !busy
-        if (message != null) {
-            binding.resultStatus.text = message
-        }
-    }
-
-    private fun openServerInBrowser() {
+    private fun testRemoteConnection() {
         val base = normalizedBaseUrl()
         if (base.isEmpty()) {
-            binding.connectionStatus.text = "Enter a server or Gradio URL first."
+            binding.connectionStatus.text = "Enter a remote server URL first."
             return
         }
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(base))
-        startActivity(intent)
-    }
-
-    private fun testConnection() {
-        val base = normalizedBaseUrl()
-        if (base.isEmpty()) {
-            binding.connectionStatus.text = "Please enter your server URL first."
-            binding.connectionStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
-            return
-        }
-        setBusy(true, "Testing connection...")
+        setBusy(true, "Testing remote server...")
         executor.execute {
             try {
                 val conn = (URL("$base/health").openConnection() as HttpURLConnection).apply {
@@ -123,69 +237,53 @@ class MainActivity : AppCompatActivity() {
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 conn.disconnect()
-
-                if (code !in 200..299) {
-                    throw IllegalStateException("HTTP $code: ${body.take(120)}")
-                }
+                if (code !in 200..299) throw IllegalStateException("HTTP $code: ${body.take(120)}")
                 val json = JSONObject(body)
-                val voicesArr = json.optJSONArray("voices")
                 val fetched = mutableListOf<String>()
-                if (voicesArr != null) {
-                    for (i in 0 until voicesArr.length()) {
-                        fetched.add(voicesArr.getString(i))
-                    }
+                json.optJSONArray("voices")?.let { arr ->
+                    for (i in 0 until arr.length()) fetched.add(arr.getString(i))
                 }
                 val backend = json.optString("backend", "voxcpm2")
                 val version = json.optString("version", "?")
                 runOnUiThread {
                     if (fetched.isNotEmpty()) {
-                        voiceIds = fetched
-                        setupVoiceAdapter(voiceIds)
+                        remoteVoiceIds = fetched
+                        setupRemoteVoiceAdapter(remoteVoiceIds)
                     }
-                    binding.connectionStatus.text = "Connected! v$version ($backend) • ${voiceIds.size} voices"
+                    binding.connectionStatus.text = "Connected v$version ($backend) • ${remoteVoiceIds.size} voices"
                     binding.connectionStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_success))
-                    setBusy(false, "Ready.")
+                    setBusy(false, "Remote server connected.")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    binding.connectionStatus.text = "Connection failed: ${e.message}"
+                    binding.connectionStatus.text = "Failed: ${e.message}"
                     binding.connectionStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
-                    setBusy(false, "Connection failed.")
+                    setBusy(false, "Remote server connection failed.")
                 }
             }
         }
     }
 
-    private fun generateSpeech() {
+    private fun generateRemoteSpeech() {
         val base = normalizedBaseUrl()
         val text = binding.khmerTextInput.text?.toString()?.trim().orEmpty()
-        if (base.isEmpty()) {
-            binding.resultStatus.text = "Please enter your server URL first."
+        if (base.isEmpty() || text.isEmpty()) {
+            binding.resultStatus.text = "Enter both server URL and Khmer text."
             return
         }
-        if (text.isEmpty()) {
-            binding.resultStatus.text = "Please enter Khmer text."
-            return
-        }
-
         val voice = binding.voiceSpinner.selectedItem?.toString() ?: "male_deep"
-        val steps = if (binding.fastModeSwitch.isChecked) 4 else 10
-        val retry = !binding.fastModeSwitch.isChecked
-        val pitch = binding.pitchSlider.value.toDouble()
-        val speed = binding.speedSlider.value.toDouble()
         val key = apiKey()
-
         val payload = JSONObject().apply {
             put("text", text)
             put("voice", voice)
-            put("pitch_semitones", pitch)
-            put("speed", speed)
-            put("inference_timesteps", steps)
-            put("retry_badcase", retry)
+            put("pitch_semitones", binding.pitchSlider.value.toDouble())
+            put("speed", binding.speedSlider.value.toDouble())
+            put("inference_timesteps", 4)
+            put("retry_badcase", false)
             put("output_format", "wav")
         }.toString()
 
-        setBusy(true, "Generating Khmer speech...")
+        setBusy(true, "Generating via remote server...")
         executor.execute {
             try {
                 val conn = (URL("$base/speak").openConnection() as HttpURLConnection).apply {
@@ -209,48 +307,36 @@ class MainActivity : AppCompatActivity() {
                 val bytes = conn.inputStream.use { it.readBytes() }
                 conn.disconnect()
 
-                val outFile = saveToCache(bytes, "khmer_${voice}.wav")
+                val outFile = File(File(cacheDir, "audio").apply { mkdirs() }, "khmer_${voice}.wav")
+                outFile.writeBytes(bytes)
                 runOnUiThread {
-                    handleAudioReady(outFile, "Generated ($voice) in ${elapsed}s")
+                    handleAudioReady(outFile, "Generated via server ($voice) in ${elapsed}s")
                 }
             } catch (e: Exception) {
-                runOnUiThread {
-                    setBusy(false, "Error: ${e.message}")
-                }
+                runOnUiThread { setBusy(false, "Server error: ${e.message}") }
             }
         }
     }
 
-    private fun cloneAndSpeak() {
+    private fun cloneViaRemote() {
         val base = normalizedBaseUrl()
         val text = binding.khmerTextInput.text?.toString()?.trim().orEmpty()
         val refUri = selectedRefUri
-        if (base.isEmpty()) {
-            binding.resultStatus.text = "Please enter your server URL first."
+        if (base.isEmpty() || text.isEmpty() || refUri == null) {
+            binding.resultStatus.text = "Enter server URL, Khmer text, and pick a reference audio clip."
             return
         }
-        if (text.isEmpty()) {
-            binding.resultStatus.text = "Please enter Khmer text."
-            return
-        }
-        if (refUri == null) {
-            binding.resultStatus.text = "Please pick a reference audio clip first."
-            return
-        }
-
         val refText = binding.refTranscriptInput.text?.toString()?.trim().orEmpty()
-        val steps = if (binding.fastModeSwitch.isChecked) 4 else 10
-        val retry = !binding.fastModeSwitch.isChecked
-        val pitch = binding.pitchSlider.value.toString()
-        val speed = binding.speedSlider.value.toString()
         val key = apiKey()
 
-        setBusy(true, "Uploading reference & cloning...")
+        setBusy(true, "Uploading reference & cloning via server...")
         executor.execute {
             try {
                 val refBytes = contentResolver.openInputStream(refUri)?.use { it.readBytes() }
                     ?: throw IllegalStateException("Could not read selected audio file.")
                 val refName = resolveDisplayName(refUri) ?: "reference.wav"
+                val safeExt = refName.substringAfterLast('.', "wav")
+                    .lowercase().filter { it.isLetterOrDigit() }.ifEmpty { "wav" }
                 val boundary = "----KhmerVoice${UUID.randomUUID()}"
 
                 val conn = (URL("$base/clone").openConnection() as HttpURLConnection).apply {
@@ -261,7 +347,6 @@ class MainActivity : AppCompatActivity() {
                     setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
                     if (key.isNotEmpty()) setRequestProperty("X-API-Key", key)
                 }
-
                 DataOutputStream(BufferedOutputStream(conn.outputStream)).use { out ->
                     fun writeField(name: String, value: String) {
                         out.writeBytes("--$boundary\r\n")
@@ -271,16 +356,12 @@ class MainActivity : AppCompatActivity() {
                     }
                     writeField("text", text)
                     writeField("ref_text", refText)
-                    writeField("pitch_semitones", pitch)
-                    writeField("speed", speed)
-                    writeField("inference_timesteps", steps.toString())
-                    writeField("retry_badcase", retry.toString())
+                    writeField("pitch_semitones", binding.pitchSlider.value.toString())
+                    writeField("speed", binding.speedSlider.value.toString())
+                    writeField("inference_timesteps", "4")
+                    writeField("retry_badcase", "false")
                     writeField("output_format", "wav")
 
-                    val safeExt = refName.substringAfterLast('.', "wav")
-                        .lowercase()
-                        .filter { it.isLetterOrDigit() }
-                        .ifEmpty { "wav" }
                     out.writeBytes("--$boundary\r\n")
                     out.writeBytes("Content-Disposition: form-data; name=\"ref_audio\"; filename=\"reference.$safeExt\"\r\n")
                     out.writeBytes("Content-Type: application/octet-stream\r\n\r\n")
@@ -302,23 +383,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 conn.disconnect()
 
-                val outFile = saveToCache(audioBytes, "khmer_cloned.wav")
-                runOnUiThread {
-                    handleAudioReady(outFile, "Cloned speech ready in ${elapsed}s")
-                }
+                val outFile = File(File(cacheDir, "audio").apply { mkdirs() }, "khmer_cloned.wav")
+                outFile.writeBytes(audioBytes)
+                runOnUiThread { handleAudioReady(outFile, "Cloned via server in ${elapsed}s") }
             } catch (e: Exception) {
-                runOnUiThread {
-                    setBusy(false, "Clone error: ${e.message}")
-                }
+                runOnUiThread { setBusy(false, "Clone error: ${e.message}") }
             }
         }
-    }
-
-    private fun saveToCache(bytes: ByteArray, fileName: String): File {
-        val dir = File(cacheDir, "audio").apply { mkdirs() }
-        val file = File(dir, fileName)
-        file.writeBytes(bytes)
-        return file
     }
 
     private fun handleAudioReady(file: File, statusMessage: String) {
@@ -382,6 +453,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         releasePlayer()
+        offlineTts.close()
         executor.shutdownNow()
         super.onDestroy()
     }

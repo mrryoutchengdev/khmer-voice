@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "khmer-voice"
-version = "0.2.0"
+version = "0.3.0"
 description = "Custom Khmer Text-to-Speech (TTS) and Voice Cloning toolkit powered by VoxCPM2 (and optional F5-TTS)."
 readme = "README.md"
 license = "MIT"

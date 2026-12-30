@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Khmer Voice</string>
-    <string name="app_subtitle">សំឡេងខ្មែរ • TTS &amp; Voice Cloning</string>
+    <string name="app_subtitle">សំឡេងខ្មែរ • 100% Offline On-Device TTS</string>
     <string name="default_khmer_text">សួស្តី! សូមស្វាគមន៍មកកាន់ប្រព័ន្ធបម្លែងអត្ថបទខ្មែរទៅជាសំឡេង។</string>
+    <string name="download_model_btn">Download Offline Model (ទាញយក Model)</string>
+    <string name="generate_offline_btn">Generate Speech Offline (បង្កើតសំឡេង)</string>
+    <string name="generate_remote_btn">Generate via Server</string>
     <string name="server_hint">https://xxxx.trycloudflare.com or http://192.168.1.10:8000</string>
     <string name="api_key_hint">API Key (optional)</string>
-    <string name="connect_btn">Test Connection</string>
-    <string name="generate_btn">Generate Speech (បង្កើតសំឡេង)</string>
+    <string name="connect_btn">Test Server</string>
     <string name="pick_audio_btn">Pick Reference Audio</string>
-    <string name="clone_btn">Clone &amp; Speak (ចម្លងសំឡេង)</string>
+    <string name="clone_btn">Clone via Server</string>
     <string name="play_btn">Play</string>
     <string name="pause_btn">Pause</string>
     <string name="share_btn">Share / Save</string>
-    <string name="open_browser_btn">Open in Browser</string>
+    <string name="offline_credit">Offline voice: sengtha/khmer-tts-female-v2 (DDD-Cambodia corpus, CC-BY-SA-4.0). No Colab or server required.</string>
 </resources>
