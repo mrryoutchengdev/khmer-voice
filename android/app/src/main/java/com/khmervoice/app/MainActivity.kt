@@ -32,15 +32,17 @@ class MainActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("khmer_voice_prefs", MODE_PRIVATE) }
 
     private var remoteVoiceIds = mutableListOf("male_deep", "female_light")
+    private var selectedOfflineVoice: OfflineVoice = OfflineKhmerTts.FEMALE_VOICE
     private var selectedRefUri: Uri? = null
     private var lastAudioFile: File? = null
     private var mediaPlayer: MediaPlayer? = null
 
     private val tonePresets = listOf(
-        Triple("Female — Natural (ស្រីធម្មជាតិ)", 0.0f, 1.0f),
-        Triple("Female — Light & Bright (ស្រាលស្រទន់)", 2.0f, 1.05f),
-        Triple("Male — Deeper Pitch (ប្រុសធ្ងន់)", -3.5f, 1.0f),
-        Triple("Narrator — Calm (និទានរឿង)", -1.0f, 0.90f),
+        Triple("Natural (ធម្មជាតិ)", 0.0f, 1.00f),
+        Triple("Storyteller — Calm (និទានរឿង)", -0.5f, 0.90f),
+        Triple("News Anchor — Clear (អានព័ត៌មាន)", 0.0f, 1.05f),
+        Triple("Deep / Serious (សំឡេងធ្ងន់)", -2.5f, 0.95f),
+        Triple("Light & Bright (ស្រាលស្រទន់)", 2.0f, 1.05f),
     )
 
     private val pickAudioLauncher = registerForActivityResult(
@@ -59,10 +61,12 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         offlineTts = OfflineKhmerTts(filesDir)
+        selectedOfflineVoice = OfflineKhmerTts.voiceById(prefs.getString("offline_voice_id", "female"))
 
         binding.serverUrlInput.setText(prefs.getString("server_url", ""))
         binding.apiKeyInput.setText(prefs.getString("api_key", ""))
         setupRemoteVoiceAdapter(remoteVoiceIds)
+        setupOfflineVoiceSpinner()
         setupToneSpinner()
         refreshOfflineModelStatus()
 
@@ -93,6 +97,26 @@ class MainActivity : AppCompatActivity() {
         binding.cloneButton.setOnClickListener { cloneViaRemote() }
     }
 
+    private fun setupOfflineVoiceSpinner() {
+        val voices = OfflineKhmerTts.AVAILABLE_VOICES
+        val labels = voices.map { it.displayName }
+        binding.offlineVoiceSpinner.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, labels
+        )
+        val initialIdx = voices.indexOfFirst { it.id == selectedOfflineVoice.id }.coerceAtLeast(0)
+        binding.offlineVoiceSpinner.setSelection(initialIdx, false)
+        binding.offlineVoiceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val chosen = voices[position]
+                selectedOfflineVoice = chosen
+                prefs.edit().putString("offline_voice_id", chosen.id).apply()
+                refreshOfflineModelStatus()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+    }
+
     private fun setupToneSpinner() {
         val labels = tonePresets.map { it.first }
         binding.toneSpinner.adapter = ArrayAdapter(
@@ -110,18 +134,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshOfflineModelStatus() {
-        if (offlineTts.isDownloaded()) {
-            val mb = offlineTts.modelSizeMb()
+        val voice = selectedOfflineVoice
+        val downloadedList = OfflineKhmerTts.AVAILABLE_VOICES.filter { offlineTts.isDownloaded(it) }
+            .joinToString(", ") { it.shortLabel }
+        val summarySuffix = if (downloadedList.isNotEmpty()) {
+            " • Installed: $downloadedList"
+        } else {
+            ""
+        }
+        binding.offlineCreditText.text = voice.creditText
+
+        if (offlineTts.isDownloaded(voice)) {
+            val mb = offlineTts.modelSizeMb(voice)
             binding.offlineModelStatus.text = String.format(
-                "Ready on device (%.1f MB) — 100%% Offline, zero server needed!", mb
+                "%s ready (%.1f MB) — 100%% Offline%s",
+                voice.shortLabel, mb, summarySuffix
             )
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_success))
-            binding.downloadModelButton.text = "Re-download Offline Model"
+            binding.downloadModelButton.text = "Re-download ${voice.shortLabel} Voice"
         } else {
             binding.offlineModelStatus.text =
-                "Model not downloaded yet. Tap below once to save it on your phone, then use 100% offline forever!"
+                "${voice.shortLabel} model not downloaded yet (${voice.approxSizeLabel}). Tap below once to save it offline$summarySuffix"
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_text_muted))
-            binding.downloadModelButton.text = getString(R.string.download_model_btn)
+            binding.downloadModelButton.text = "Download ${voice.shortLabel} Voice (${voice.approxSizeLabel})"
         }
     }
 
@@ -129,6 +164,7 @@ class MainActivity : AppCompatActivity() {
         binding.loadingBar.visibility = if (busy) View.VISIBLE else View.GONE
         binding.generateButton.isEnabled = !busy
         binding.downloadModelButton.isEnabled = !busy
+        binding.offlineVoiceSpinner.isEnabled = !busy
         binding.generateRemoteButton.isEnabled = !busy
         binding.cloneButton.isEnabled = !busy
         binding.connectButton.isEnabled = !busy
@@ -138,12 +174,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadOfflineModel() {
+        val voice = selectedOfflineVoice
         binding.downloadProgressBar.visibility = View.VISIBLE
         binding.downloadProgressBar.progress = 0
-        setBusy(true, "Starting one-time offline model download...")
+        setBusy(true, "Starting one-time download for ${voice.shortLabel} voice...")
         executor.execute {
             try {
-                offlineTts.downloadModel { label, pct ->
+                offlineTts.downloadModel(voice) { label, pct ->
                     runOnUiThread {
                         binding.offlineModelStatus.text = label
                         binding.downloadProgressBar.progress = pct
@@ -152,12 +189,12 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     binding.downloadProgressBar.visibility = View.GONE
                     refreshOfflineModelStatus()
-                    setBusy(false, "Offline model ready! Tap Generate Speech Offline.")
+                    setBusy(false, "${voice.shortLabel} offline voice ready! Tap Generate Speech Offline.")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     binding.downloadProgressBar.visibility = View.GONE
-                    binding.offlineModelStatus.text = "Download failed: ${e.message}"
+                    binding.offlineModelStatus.text = "Download failed (${voice.shortLabel}): ${e.message}"
                     binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
                     setBusy(false, "Download failed. Check internet & retry.")
                 }
@@ -171,25 +208,32 @@ class MainActivity : AppCompatActivity() {
             binding.resultStatus.text = "Please enter Khmer text."
             return
         }
-        if (!offlineTts.isDownloaded()) {
-            binding.resultStatus.text = "Tap 'Download Offline Model' once first!"
+        val voice = selectedOfflineVoice
+        if (!offlineTts.isDownloaded(voice)) {
+            binding.resultStatus.text = "Tap 'Download ${voice.shortLabel} Voice' once first!"
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
             return
         }
         val pitch = binding.pitchSlider.value
         val speed = binding.speedSlider.value
-        setBusy(true, "Generating Khmer speech on your phone...")
+        setBusy(true, "Generating ${voice.shortLabel} Khmer speech offline...")
         executor.execute {
             try {
                 val t0 = SystemClock.elapsedRealtime()
                 val dir = File(cacheDir, "audio").apply { mkdirs() }
-                val outFile = File(dir, "khmer_offline.wav")
-                offlineTts.synthesizeToWav(text, outFile, pitchSemitones = pitch, speed = speed)
+                val outFile = File(dir, "khmer_offline_${voice.id}.wav")
+                offlineTts.synthesizeToWav(
+                    text,
+                    outFile,
+                    voice = voice,
+                    pitchSemitones = pitch,
+                    speed = speed,
+                )
                 val elapsed = (SystemClock.elapsedRealtime() - t0) / 1000.0
                 runOnUiThread {
                     handleAudioReady(
                         outFile,
-                        String.format("Generated 100%% offline in %.2fs", elapsed)
+                        String.format("Generated %s 100%% offline in %.2fs", voice.shortLabel, elapsed)
                     )
                 }
             } catch (e: Exception) {

@@ -144,12 +144,17 @@ khmer-voice api --host 0.0.0.0 --port 8000
 
 Endpoints: `GET /health`, `GET /voices`, `POST /speak`, `POST /clone`, `POST /voices`. Set `KHMER_VOICE_API_KEY` (or `--api-key`) to require an `X-API-Key` header.
 
-### Android APK (`android/`) — 100% Offline On-Device Mode!
+### Android APK (`android/`) — 100% Offline Multi-Voice Mode!
 
 Download the latest ready-to-install **`khmer-voice.apk`** directly from [GitHub Releases](https://github.com/mrryoutchengdev/khmer-voice/releases/latest).
 
-- **On-Device Offline (Default — No Colab, No Server!):** Tap **Download Offline Model** once to save the lightweight Khmer VITS ONNX model (`mrryoutchengdev/khmer-voice-tts-small`, with automatic fallback to `sengtha/khmer-tts-female-v2`, trained on the DDD-Cambodia corpus, **CC-BY-SA-4.0**) onto your phone. After that, generate Khmer speech **100% offline** directly on your phone CPU with tone/pitch/speed presets, built-in playback, and Share/Save!
-- **One-Click Model Mirror (GitHub Actions):** Add a Hugging Face Write token as a repo secret named `HF_TOKEN`, then run **Actions → Mirror ONNX Model to Hugging Face** (`mirror_hf_model.yml`) or run `python scripts/repackage_onnx_model.py --upload`.
+- **Two Real Offline Voices (No Colab, No Server!):** Pick **Female (`model.onnx`, 22.05 kHz)** or **Male (`male.onnx`, 16 kHz)** directly in the app, tap **Download** once to save the ONNX model on your phone, and generate Khmer speech **100% offline**:
+  - **Female voice:** `mrryoutchengdev/khmer-voice-tts-small/model.onnx` (adapted from `sengtha/khmer-tts-female-v2`, DDD-Cambodia corpus, **CC-BY-SA-4.0**, with automatic fallback to upstream).
+  - **Male voice:** `mrryoutchengdev/khmer-voice-tts-small/male.onnx` (exported from `sengtha/khmer-tts-male-v2`, Transformers VITS 16 kHz; upstream license unspecified).
+- **5 Delivery / Style Presets:** Natural, Storyteller — Calm (`និទានរឿង`), News Anchor — Clear (`អានព័ត៌មាន`), Deep / Serious, and Light & Bright, plus manual pitch/speed sliders, built-in playback, and Share/Save!
+- **One-Click Model Workflows (GitHub Actions):**
+  - **Mirror ONNX Model (`mirror_hf_model.yml`):** Repackages `sengtha/khmer-tts-female-v2` into `mrryoutchengdev/khmer-voice-tts-small`.
+  - **Export Male Khmer TTS ONNX (`export_male_onnx.yml`):** Exports & verifies `sengtha/khmer-tts-male-v2` (`scripts/export_male_onnx.py`) as Android-ready `male.onnx` + `male_meta.json`.
 - **Optional Remote Voice Cloning:** Expand **Optional: Remote Server / Voice Cloning (VoxCPM2)** inside the app only if you want 2B VoxCPM2 custom voice cloning via a GPU PC (`khmer-voice api`) or Google Colab tunnel.
 
 ---
