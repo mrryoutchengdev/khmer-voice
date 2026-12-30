@@ -34,9 +34,9 @@ PRESETS: dict[str, dict[str, str]] = {
     "voxpocket_preview": {
         "repo": "muyleanging/VoxPocket-TTS-Khmer-Data-Preview",
         "license": "CC-BY-SA-4.0",
-        "note": "VoxPocket public preview (200 AI designed-voice clips) — credit Ing Muyleang.",
+        "note": "VoxPocket public preview (200 AI designed-voice clips: audio, text, voice_description, style, part, duration) — credit Ing Muyleang.",
         "text_col": "text",
-        "speaker_col": "speaker",
+        "speaker_col": "voice_description",
         "default_speaker": "voxpocket",
         "split": "train",
     },
@@ -66,7 +66,7 @@ def _safe_id(name: str) -> str:
     return cleaned or "spk"
 
 
-def _extract_audio_bytes_and_ext(audio_field: Any) -> tuple[bytes, str] | None:
+def _extract_audio_bytes_and_ext(audio_field: Any, token: str | None = None) -> tuple[bytes, str] | None:
     if isinstance(audio_field, dict):
         raw = audio_field.get("bytes")
         path = str(audio_field.get("path") or "")
@@ -75,6 +75,18 @@ def _extract_audio_bytes_and_ext(audio_field: Any) -> tuple[bytes, str] | None:
             ext = ".wav"
         if raw:
             return bytes(raw), ext
+        if path.startswith("hf://datasets/"):
+            rel = path.removeprefix("hf://datasets/")
+            parts = rel.split("/", 2)
+            if len(parts) == 3:
+                from huggingface_hub import hf_hub_download
+
+                repo_part = f"{parts[0]}/{parts[1].split('@')[0]}"
+                rev = parts[1].split("@")[1] if "@" in parts[1] else "main"
+                local = hf_hub_download(
+                    repo_id=repo_part, filename=parts[2], repo_type="dataset", revision=rev, token=token
+                )
+                return Path(local).read_bytes(), Path(parts[2]).suffix.lower() or ext
         if path and Path(path).is_file():
             return Path(path).read_bytes(), ext
     return None
@@ -138,11 +150,11 @@ def download_hf_dataset(
             if cfg["speaker_col"]
             else cfg["default_speaker"]
         )
-        spk = _safe_id(spk_raw or cfg["default_speaker"])
-        if speaker_filter and spk.lower() != _safe_id(speaker_filter).lower():
+        spk = _safe_id(spk_raw or cfg["default_speaker"])[:32].rstrip("_.")
+        if speaker_filter and spk.lower() != _safe_id(speaker_filter)[:32].rstrip("_.").lower():
             continue
 
-        audio_info = _extract_audio_bytes_and_ext(item.get("audio"))
+        audio_info = _extract_audio_bytes_and_ext(item.get("audio"), token=token)
         if audio_info is None:
             continue
         raw_bytes, ext = audio_info
