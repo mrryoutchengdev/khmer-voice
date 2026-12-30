@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
 
     private var remoteVoiceIds = mutableListOf("male_deep", "female_light")
     private var selectedOfflineVoice: OfflineVoice = OfflineKhmerTts.DEFAULT_VOICE
+    private var isDialogueMode: Boolean = false
     private var selectedRefUri: Uri? = null
     private var lastAudioFile: File? = null
     private var mediaPlayer: MediaPlayer? = null
@@ -60,6 +61,7 @@ class MainActivity : AppCompatActivity() {
         binding.serverUrlInput.setText(prefs.getString("server_url", ""))
         binding.apiKeyInput.setText(prefs.getString("api_key", ""))
         setupRemoteVoiceAdapter(remoteVoiceIds)
+        setupModeToggle()
         setupVoiceToggle()
         setupToneToggle()
         refreshOfflineModelStatus()
@@ -75,7 +77,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.downloadModelButton.setOnClickListener { downloadOfflineModel() }
-        binding.generateButton.setOnClickListener { generateOfflineSpeech() }
+        binding.sampleDialogueButton.setOnClickListener {
+            binding.khmerTextInput.setText(DialogueScript.SAMPLE_SCRIPT)
+            binding.resultStatus.text = "Loaded sample arguing dialogue (4 lines). Tap Generate Dialogue!"
+        }
+        binding.autoFormatDialogueButton.setOnClickListener {
+            val raw = binding.khmerTextInput.text?.toString().orEmpty()
+            val formatted = DialogueScript.formatAutoScript(raw, startVoice = selectedOfflineVoice)
+            if (formatted.isEmpty()) {
+                binding.resultStatus.text = "Please enter Khmer sentences first."
+            } else {
+                binding.khmerTextInput.setText(formatted)
+                val count = formatted.lines().count { it.isNotBlank() }
+                binding.resultStatus.text = "Auto-assigned $count lines (Male/Female + tone)!"
+            }
+        }
+        binding.generateButton.setOnClickListener {
+            if (isDialogueMode) generateOfflineDialogue() else generateOfflineSpeech()
+        }
         binding.playPauseButton.setOnClickListener { togglePlayback() }
         binding.shareButton.setOnClickListener { shareAudio() }
 
@@ -92,6 +111,27 @@ class MainActivity : AppCompatActivity() {
         binding.generateRemoteButton.setOnClickListener { generateRemoteSpeech() }
         binding.pickAudioButton.setOnClickListener { pickAudioLauncher.launch("audio/*") }
         binding.cloneButton.setOnClickListener { cloneViaRemote() }
+    }
+
+    private fun setupModeToggle() {
+        binding.modeToggleGroup.check(R.id.btnModeSingle)
+        binding.modeToggleGroup.addOnButtonCheckedListener { _, buttonId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            isDialogueMode = (buttonId == R.id.btnModeDialogue)
+            if (isDialogueMode) {
+                binding.singleControlsContainer.visibility = View.GONE
+                binding.dialogueControlsContainer.visibility = View.VISIBLE
+                binding.inputHeaderLabel.text = "Dialogue Script (សន្ទនាតាមលំដាប់)"
+                binding.khmerTextInput.minLines = 5
+                binding.generateButton.text = getString(R.string.generate_dialogue_btn)
+            } else {
+                binding.singleControlsContainer.visibility = View.VISIBLE
+                binding.dialogueControlsContainer.visibility = View.GONE
+                binding.inputHeaderLabel.text = "Khmer Text (អត្ថបទខ្មែរ)"
+                binding.khmerTextInput.minLines = 3
+                binding.generateButton.text = getString(R.string.generate_offline_btn)
+            }
+        }
     }
 
     private fun setupVoiceToggle() {
@@ -162,11 +202,16 @@ class MainActivity : AppCompatActivity() {
         binding.loadingBar.visibility = if (busy) View.VISIBLE else View.GONE
         binding.generateButton.isEnabled = !busy
         binding.downloadModelButton.isEnabled = !busy
+        binding.btnModeSingle.isEnabled = !busy
+        binding.btnModeDialogue.isEnabled = !busy
         binding.btnVoiceMale.isEnabled = !busy
         binding.btnVoiceFemale.isEnabled = !busy
         binding.btnToneHeavy.isEnabled = !busy
         binding.btnToneNormal.isEnabled = !busy
         binding.btnToneLight.isEnabled = !busy
+        binding.sampleDialogueButton.isEnabled = !busy
+        binding.autoFormatDialogueButton.isEnabled = !busy
+        binding.autoToneSwitch.isEnabled = !busy
         binding.masterSwitch.isEnabled = !busy
         binding.generateRemoteButton.isEnabled = !busy
         binding.cloneButton.isEnabled = !busy
@@ -246,6 +291,56 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     setBusy(false, "Offline TTS error: ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun generateOfflineDialogue() {
+        val raw = binding.khmerTextInput.text?.toString().orEmpty()
+        val autoTone = binding.autoToneSwitch.isChecked
+        val lines = DialogueScript.parse(
+            rawScript = raw,
+            startVoice = selectedOfflineVoice,
+            autoDetectTone = autoTone,
+        )
+        if (lines.isEmpty()) {
+            binding.resultStatus.text = "Please enter dialogue lines or tap 'គំរូឈ្លោះ/សន្ទនា'."
+            return
+        }
+        if (!offlineTts.isDownloaded(OfflineKhmerTts.DEFAULT_VOICE)) {
+            binding.resultStatus.text = "Tap 'Download 2-Voice Pack' once first!"
+            binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
+            return
+        }
+        val mastering = binding.masterSwitch.isChecked
+        setBusy(true, "Generating dialogue (1/${lines.size})...")
+        executor.execute {
+            try {
+                val t0 = SystemClock.elapsedRealtime()
+                val dir = File(cacheDir, "audio").apply { mkdirs() }
+                val outFile = File(dir, "khmer_dialogue.wav")
+                offlineTts.synthesizeDialogueToWav(
+                    lines = lines,
+                    outputFile = outFile,
+                    masterAudio = mastering,
+                ) { cur, total, line ->
+                    val spk = if (line.voice.id == OfflineKhmerTts.FEMALE_VOICE.id) "ស្រី" else "ប្រុស"
+                    runOnUiThread {
+                        binding.resultStatus.text =
+                            "Generating $cur/$total: $spk [${line.tone.khmerLabel}]..."
+                    }
+                }
+                val elapsed = (SystemClock.elapsedRealtime() - t0) / 1000.0
+                runOnUiThread {
+                    handleAudioReady(
+                        outFile,
+                        String.format("Generated %d-line dialogue offline in %.2fs", lines.size, elapsed)
+                    )
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    setBusy(false, "Dialogue TTS error: ${e.message}")
                 }
             }
         }

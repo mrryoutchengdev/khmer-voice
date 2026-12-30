@@ -293,6 +293,84 @@ class OfflineKhmerTts(private val filesDir: File) {
         noiseScale: Float = 0.50f,
         masterAudio: Boolean = true,
     ): File {
+        val finalSamples = synthesizeSamples(
+            text = text,
+            voice = voice,
+            pitchSemitones = pitchSemitones,
+            speed = speed,
+            noiseScale = noiseScale,
+            masterAudio = masterAudio,
+        )
+        writePcm16Wav(finalSamples, sampleRate, outputFile)
+        return outputFile
+    }
+
+    /**
+     * Synthesize an ordered multi-character dialogue (Female/Male + per-line tone)
+     * into one cohesive, loudness-matched WAV file using the shared ONNX session.
+     */
+    @Synchronized
+    fun synthesizeDialogueToWav(
+        lines: List<DialogueLine>,
+        outputFile: File,
+        masterAudio: Boolean = true,
+        onProgress: (current: Int, total: Int, line: DialogueLine) -> Unit = { _, _, _ -> },
+    ): File {
+        if (lines.isEmpty()) {
+            throw IllegalArgumentException("Dialogue script is empty.")
+        }
+        val rendered = ArrayList<Pair<FloatArray, Int>>(lines.size)
+        for ((idx, line) in lines.withIndex()) {
+            onProgress(idx + 1, lines.size, line)
+            val samples = try {
+                synthesizeSamples(
+                    text = line.text,
+                    voice = line.voice,
+                    pitchSemitones = line.tone.pitchSemitones,
+                    speed = line.tone.speed,
+                    noiseScale = line.tone.noiseScale,
+                    masterAudio = masterAudio,
+                )
+            } catch (_: IllegalArgumentException) {
+                continue
+            }
+            val pauseSec = if (idx < lines.lastIndex) {
+                val nextLine = lines[idx + 1]
+                val sameSpeaker = nextLine.voice.id == line.voice.id
+                when {
+                    // Snappy cut-in when arguing/tense!
+                    nextLine.tone == DialogueTone.ANGRY || line.tone == DialogueTone.ANGRY -> 0.18f
+                    nextLine.tone == DialogueTone.TENSE || line.tone == DialogueTone.TENSE -> 0.24f
+                    sameSpeaker -> 0.26f
+                    else -> line.tone.pauseAfterSec
+                }
+            } else {
+                0f
+            }
+            rendered.add(samples to (pauseSec * sampleRate).roundToInt())
+        }
+        if (rendered.isEmpty()) {
+            throw IllegalArgumentException("No supported Khmer characters found in dialogue script.")
+        }
+        val totalLen = rendered.sumOf { it.first.size + it.second }
+        val combined = FloatArray(totalLen)
+        var cursor = 0
+        for ((wav, pauseLen) in rendered) {
+            wav.copyInto(combined, cursor)
+            cursor += wav.size + pauseLen
+        }
+        writePcm16Wav(combined, sampleRate, outputFile)
+        return outputFile
+    }
+
+    private fun synthesizeSamples(
+        text: String,
+        voice: OfflineVoice,
+        pitchSemitones: Float,
+        speed: Float,
+        noiseScale: Float,
+        masterAudio: Boolean,
+    ): FloatArray {
         ensureLoaded(voice)
         val env = ortEnv ?: error("ONNX Runtime environment unavailable.")
         val activeSession = session ?: error("ONNX session not initialized.")
@@ -383,13 +461,11 @@ class OfflineKhmerTts(private val filesDir: File) {
         // When native VITS length_scale handled speed + pitch compensation, resample only by pitchFactor.
         val resampleSpeed = if (usesNativeScales) 1f else clampedSpeed
         val adjusted = applyPitchAndSpeedCubic(combined, pitchSemitones, resampleSpeed)
-        val finalSamples = if (masterAudio) {
+        return if (masterAudio) {
             AudioMastering.master(adjusted, sampleRate, isMale = (voice.id == MALE_VOICE.id))
         } else {
             adjusted
         }
-        writePcm16Wav(finalSamples, sampleRate, outputFile)
-        return outputFile
     }
 
     /**
@@ -474,7 +550,7 @@ class OfflineKhmerTts(private val filesDir: File) {
                     connectTimeout = 30_000
                     readTimeout = 120_000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.7.0")
+                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.8.0")
                 }
                 val code = c.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {
