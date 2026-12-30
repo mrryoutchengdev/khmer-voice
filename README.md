@@ -144,17 +144,20 @@ khmer-voice api --host 0.0.0.0 --port 8000
 
 Endpoints: `GET /health`, `GET /voices`, `POST /speak`, `POST /clone`, `POST /voices`. Set `KHMER_VOICE_API_KEY` (or `--api-key`) to require an `X-API-Key` header.
 
-### Android APK (`android/`) — 100% Offline Multi-Voice Mode!
+### Android APK (`android/`) — 100% Offline 6-Voice Mode!
 
 Download the latest ready-to-install **`khmer-voice.apk`** directly from [GitHub Releases](https://github.com/mrryoutchengdev/khmer-voice/releases/latest).
 
-- **Two Real Offline Voices (No Colab, No Server!):** Pick **Female (`model.onnx`, 22.05 kHz)** or **Male (`male.onnx`, 16 kHz)** directly in the app, tap **Download** once to save the ONNX model on your phone, and generate Khmer speech **100% offline**:
-  - **Female voice:** `mrryoutchengdev/khmer-voice-tts-small/model.onnx` (adapted from `sengtha/khmer-tts-female-v2`, DDD-Cambodia corpus, **CC-BY-SA-4.0**, with automatic fallback to upstream).
-  - **Male voice:** `mrryoutchengdev/khmer-voice-tts-small/male.onnx` (exported from `sengtha/khmer-tts-male-v2`, Transformers VITS 16 kHz; upstream license unspecified).
-- **5 Delivery / Style Presets:** Natural, Storyteller — Calm (`និទានរឿង`), News Anchor — Clear (`អានព័ត៌មាន`), Deep / Serious, and Light & Bright, plus manual pitch/speed sliders, built-in playback, and Share/Save!
+- **6 Real Offline Voices in ONE Download (No Colab, No Server!):** Download **`6-Voice Pack (khmer_multi_v1.onnx, 22.05 kHz, ~115 MB)`** once to unlock:
+  - **Male 1 — Deep & Rich** (`m-adt2-0002`, 9.64h ★), **Male 2 — Warm & Clear** (`m-adt1-0002`, 7.01h ★), **Male 3** (1.82h), **Male 4** (1.21h)
+  - **Female 1 — Natural** (`f-adt2-0002`, 8.51h ★), **Female 2 — Friendly** (`f-adt1-0002`, 8.34h ★)
+  - Exported from **`Lykheang/khmer_vits_tts_v1`** (36.6h Khmer ASR Cultural Dataset by Digital Divide Data, **CC-BY-SA-4.0**) with **native neural speed scaling (`length_scale`)**, multi-sentence pauses, and built-in **Khmer numeral/currency/percent normalizer** (`KhmerTextNormalizer.kt`).
+- **Legacy Single-Voice Packs Kept:** Still includes `sengtha/khmer-tts-female-v2` (22.05 kHz, CC-BY-SA-4.0) and `sengtha/khmer-tts-male-v2` (16 kHz).
+- **5 Delivery / Style Presets:** Natural (`0 st / 1.00x`), Storyteller — Calm (`0 st / 0.90x`), News Anchor — Clear (`0 st / 1.08x`), Deep / Serious, and Light & Bright.
 - **One-Click Model Workflows (GitHub Actions):**
-  - **Mirror ONNX Model (`mirror_hf_model.yml`):** Repackages `sengtha/khmer-tts-female-v2` into `mrryoutchengdev/khmer-voice-tts-small`.
-  - **Export Male Khmer TTS ONNX (`export_male_onnx.yml`):** Exports & verifies `sengtha/khmer-tts-male-v2` (`scripts/export_male_onnx.py`) as Android-ready `male.onnx` + `male_meta.json`.
+  - `export_multi_vits_onnx.yml` (`scripts/export_multi_vits_onnx.py`) — dynamic multi-speaker VITS ONNX export + verification.
+  - `mirror_hf_model.yml` (`scripts/repackage_onnx_model.py`) — female model mirror & HF model card refresh.
+  - `export_male_onnx.yml` (`scripts/export_male_onnx.py`) — legacy 16 kHz male ONNX export.
 - **Optional Remote Voice Cloning:** Expand **Optional: Remote Server / Voice Cloning (VoxCPM2)** inside the app only if you want 2B VoxCPM2 custom voice cloning via a GPU PC (`khmer-voice api`) or Google Colab tunnel.
 
 ---

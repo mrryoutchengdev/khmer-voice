@@ -15,5 +15,5 @@
     <string name="pause_btn">Pause</string>
     <string name="share_btn">Share / Save</string>
     <string name="offline_voice_label">Offline Voice Model (សំឡេងពិត)</string>
-    <string name="offline_credit">Offline voices: mrryoutchengdev/khmer-voice-tts-small — Female (sengtha/khmer-tts-female-v2, DDD-Cambodia, CC-BY-SA-4.0) &amp; Male (sengtha/khmer-tts-male-v2, 16 kHz VITS).</string>
+    <string name="offline_credit">Offline voices: mrryoutchengdev/khmer-voice-tts-small — 6-Voice Pack (Lykheang/khmer_vits_tts_v1, 36.6h DDD, CC-BY-SA-4.0), Female v2 (sengtha/khmer-tts-female-v2, CC-BY-SA-4.0), Male v2 (sengtha/khmer-tts-male-v2).</string>
 </resources>

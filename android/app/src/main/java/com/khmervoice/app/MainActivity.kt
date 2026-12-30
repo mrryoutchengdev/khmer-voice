@@ -32,17 +32,17 @@ class MainActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("khmer_voice_prefs", MODE_PRIVATE) }
 
     private var remoteVoiceIds = mutableListOf("male_deep", "female_light")
-    private var selectedOfflineVoice: OfflineVoice = OfflineKhmerTts.FEMALE_VOICE
+    private var selectedOfflineVoice: OfflineVoice = OfflineKhmerTts.DEFAULT_VOICE
     private var selectedRefUri: Uri? = null
     private var lastAudioFile: File? = null
     private var mediaPlayer: MediaPlayer? = null
 
     private val tonePresets = listOf(
-        Triple("Natural (ធម្មជាតិ)", 0.0f, 1.00f),
-        Triple("Storyteller — Calm (និទានរឿង)", -0.5f, 0.90f),
-        Triple("News Anchor — Clear (អានព័ត៌មាន)", 0.0f, 1.05f),
-        Triple("Deep / Serious (សំឡេងធ្ងន់)", -2.5f, 0.95f),
-        Triple("Light & Bright (ស្រាលស្រទន់)", 2.0f, 1.05f),
+        Triple("Natural (ធម្មជាតិ — ណែនាំ)", 0.0f, 1.00f),
+        Triple("Storyteller — Calm (និទានរឿង)", 0.0f, 0.90f),
+        Triple("News Anchor — Clear (អានព័ត៌មាន)", 0.0f, 1.08f),
+        Triple("Deep / Serious (សំឡេងធ្ងន់)", -2.0f, 0.95f),
+        Triple("Light & Bright (ស្រាលស្រទន់)", 1.5f, 1.05f),
     )
 
     private val pickAudioLauncher = registerForActivityResult(
@@ -61,7 +61,9 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         offlineTts = OfflineKhmerTts(filesDir)
-        selectedOfflineVoice = OfflineKhmerTts.voiceById(prefs.getString("offline_voice_id", "female"))
+        selectedOfflineVoice = OfflineKhmerTts.voiceById(
+            prefs.getString("offline_voice_id", OfflineKhmerTts.DEFAULT_VOICE.id)
+        )
 
         binding.serverUrlInput.setText(prefs.getString("server_url", ""))
         binding.apiKeyInput.setText(prefs.getString("api_key", ""))
@@ -135,10 +137,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshOfflineModelStatus() {
         val voice = selectedOfflineVoice
-        val downloadedList = OfflineKhmerTts.AVAILABLE_VOICES.filter { offlineTts.isDownloaded(it) }
-            .joinToString(", ") { it.shortLabel }
-        val summarySuffix = if (downloadedList.isNotEmpty()) {
-            " • Installed: $downloadedList"
+        val installedPacks = offlineTts.installedPackLabels()
+        val summarySuffix = if (installedPacks.isNotEmpty()) {
+            " • Installed: ${installedPacks.joinToString(", ")}"
         } else {
             ""
         }
@@ -147,16 +148,16 @@ class MainActivity : AppCompatActivity() {
         if (offlineTts.isDownloaded(voice)) {
             val mb = offlineTts.modelSizeMb(voice)
             binding.offlineModelStatus.text = String.format(
-                "%s ready (%.1f MB) — 100%% Offline%s",
-                voice.shortLabel, mb, summarySuffix
+                "%s ready via %s (%.1f MB) — 100%% Offline%s",
+                voice.shortLabel, voice.packLabel, mb, summarySuffix
             )
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_success))
-            binding.downloadModelButton.text = "Re-download ${voice.shortLabel} Voice"
+            binding.downloadModelButton.text = "Re-download ${voice.packLabel}"
         } else {
             binding.offlineModelStatus.text =
-                "${voice.shortLabel} model not downloaded yet (${voice.approxSizeLabel}). Tap below once to save it offline$summarySuffix"
+                "${voice.packLabel} not downloaded yet (${voice.approxSizeLabel}). Tap below once to save it offline$summarySuffix"
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_text_muted))
-            binding.downloadModelButton.text = "Download ${voice.shortLabel} Voice (${voice.approxSizeLabel})"
+            binding.downloadModelButton.text = "Download ${voice.packLabel} (${voice.approxSizeLabel})"
         }
     }
 

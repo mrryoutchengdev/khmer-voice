@@ -47,10 +47,12 @@ On-device offline **Khmer Text-to-Speech (TTS)** VITS model packaged in ONNX for
 
 | File | Description |
 | :--- | :--- |
-| `{model_filename}` | Female VITS ONNX model (`length_scale=1.15`, `noise_scale=0.5`, `noise_scale_w=0.6`, 22,050 Hz mono, CC-BY-SA-4.0) |
+| `khmer_multi_v1.onnx` | **6-Voice Multi-Speaker VITS ONNX** (`22,050 Hz` mono, `sid` + native `scales`, CC-BY-SA-4.0, 36.6h DDD dataset) |
+| `khmer_multi_v1_meta.json` | 81-symbol Khmer vocabulary, speaker ID map (`0..9`), and default VITS scales |
+| `{model_filename}` | Legacy female VITS ONNX model (`length_scale=1.15`, `noise_scale=0.5`, `noise_scale_w=0.6`, 22,050 Hz mono, CC-BY-SA-4.0) |
 | `tts_meta.json` | Female model grapheme vocabulary, blank symbol (`@`), and sample rate metadata |
 | `coqui_config.json` | Original female model Coqui training configuration (renamed to avoid HF config warning) |
-| `male.onnx` | Male VITS ONNX model exported from `sengtha/khmer-tts-male-v2` (16,000 Hz mono) |
+| `male.onnx` | Legacy male VITS ONNX model exported from `sengtha/khmer-tts-male-v2` (16,000 Hz mono) |
 | `male_meta.json` | Male model vocabulary, `blank_id`, `unk_id`, and sample rate metadata |
 
 ## Quick Usage (ONNX Runtime)
@@ -84,16 +86,19 @@ sf.write("out.wav", np.asarray(audio).squeeze(), meta["sample_rate"])
 ## Android Integration (`khmer-voice`)
 
 Direct file URLs for `OfflineKhmerTts.kt`:
-- Female model: `https://huggingface.co/{target_repo}/resolve/main/{model_filename}`
-- Female metadata: `https://huggingface.co/{target_repo}/resolve/main/tts_meta.json`
-- Male model: `https://huggingface.co/{target_repo}/resolve/main/male.onnx`
-- Male metadata: `https://huggingface.co/{target_repo}/resolve/main/male_meta.json`
+- 6-Voice Pack model: `https://huggingface.co/{target_repo}/resolve/main/khmer_multi_v1.onnx`
+- 6-Voice Pack metadata: `https://huggingface.co/{target_repo}/resolve/main/khmer_multi_v1_meta.json`
+- Legacy female model: `https://huggingface.co/{target_repo}/resolve/main/{model_filename}`
+- Legacy female metadata: `https://huggingface.co/{target_repo}/resolve/main/tts_meta.json`
+- Legacy male model: `https://huggingface.co/{target_repo}/resolve/main/male.onnx`
+- Legacy male metadata: `https://huggingface.co/{target_repo}/resolve/main/male_meta.json`
 
 ## Attribution & License
 
-- **Female voice (`{model_filename}`, `tts_meta.json`):** Repackaged from **[{SOURCE_REPO}](https://huggingface.co/{SOURCE_REPO})**, trained on the **DDD-Cambodia** speech corpus using Coqui TTS / VITS (Kim et al., 2021). License: **CC-BY-SA-4.0** (preserve attribution and ShareAlike terms).
-- **Male voice (`male.onnx`, `male_meta.json`):** Exported to ONNX from **[sengtha/khmer-tts-male-v2](https://huggingface.co/sengtha/khmer-tts-male-v2)** (Transformers VITS, 16 kHz; upstream license unspecified — credit to `sengtha`).
-- **Changes made:** Repackaged/exported for `khmer-voice` on-device Android integration with updated repository naming and model card documentation.
+- **6-Voice Pack (`khmer_multi_v1.onnx`, `khmer_multi_v1_meta.json`):** Exported to ONNX from **[Lykheang/khmer_vits_tts_v1](https://huggingface.co/Lykheang/khmer_vits_tts_v1)** (code: [LykheangPeng/Khmer_VITs_TTS](https://github.com/LykheangPeng/Khmer_VITs_TTS), MIT), trained on the **Khmer ASR Cultural Dataset by Digital Divide Data** (36.6h, 10 speakers). License: **CC-BY-SA-4.0**.
+- **Legacy female voice (`{model_filename}`, `tts_meta.json`):** Repackaged from **[{SOURCE_REPO}](https://huggingface.co/{SOURCE_REPO})**, trained on the **DDD-Cambodia** speech corpus using Coqui TTS / VITS (Kim et al., 2021). License: **CC-BY-SA-4.0**.
+- **Legacy male voice (`male.onnx`, `male_meta.json`):** Exported to ONNX from **[sengtha/khmer-tts-male-v2](https://huggingface.co/sengtha/khmer-tts-male-v2)** (Transformers VITS, 16 kHz; upstream license unspecified — credit to `sengtha`).
+- **Changes made:** Repackaged/exported for `khmer-voice` on-device Android integration with dynamic ONNX axes, speaker/scale inputs, and model card documentation.
 """
 
 
