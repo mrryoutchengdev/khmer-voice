@@ -119,14 +119,12 @@ class OfflineKhmerTts(private val filesDir: File) {
         val mf = modelFile(voice)
         val meta = metaFile(voice)
 
-        val sources = buildList {
-            add(Pair(voice.primaryMetaUrl, voice.primaryModelUrl) to voice.primaryLabel)
-            if (!voice.fallbackMetaUrl.isNullOrBlank() && !voice.fallbackModelUrl.isNullOrBlank()) {
-                add(
-                    Pair(voice.fallbackMetaUrl, voice.fallbackModelUrl)
-                        to (voice.fallbackLabel ?: "fallback")
-                )
-            }
+        val sources = ArrayList<Pair<Pair<String, String>, String>>()
+        sources.add(Pair(voice.primaryMetaUrl, voice.primaryModelUrl) to voice.primaryLabel)
+        val fbMeta = voice.fallbackMetaUrl
+        val fbModel = voice.fallbackModelUrl
+        if (!fbMeta.isNullOrBlank() && !fbModel.isNullOrBlank()) {
+            sources.add(Pair(fbMeta, fbModel) to (voice.fallbackLabel ?: "fallback"))
         }
 
         var lastError: Exception? = null
