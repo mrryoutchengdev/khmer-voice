@@ -2,8 +2,10 @@
 <resources>
     <string name="app_name">កម្មវិធីនិទានរឿង</string>
     <string name="app_subtitle">សំឡេងតួអង្គប្រុស-ស្រី • 100% Offline</string>
-    <string name="download_model_btn">ទាញយកសំឡេងរឿងនិទាន (Story Pack ~115 MB)</string>
-    <string name="generate_dialogue_btn">បង្កើតសំឡេងរឿង (Generate Story)</string>
+    <string name="download_model_btn">ទាញយកសំឡេង ប្រុស + ស្រី (~115 MB)</string>
+    <string name="generate_male_btn">អានជាប្រុស</string>
+    <string name="generate_female_btn">អានជាស្រី</string>
+    <string name="generate_dialogue_btn">សន្ទនា ប្រុស + ស្រី (Generate Story)</string>
     <string name="generate_remote_btn">Generate via Server</string>
     <string name="server_hint">https://xxxx.trycloudflare.com or http://192.168.1.10:8000</string>
     <string name="api_key_hint">API Key (optional)</string>

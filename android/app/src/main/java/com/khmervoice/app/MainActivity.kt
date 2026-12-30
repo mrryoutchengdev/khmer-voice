@@ -127,7 +127,9 @@ class MainActivity : AppCompatActivity() {
                 binding.resultStatus.text = "បានរៀបតួអង្គ & អារម្មណ៍អូតូ ($count បន្ទាត់)!"
             }
         }
-        binding.generateButton.setOnClickListener { generateStory() }
+        binding.generateMaleButton.setOnClickListener { generateStory(voiceMode = VoiceMode.MALE_ONLY) }
+        binding.generateFemaleButton.setOnClickListener { generateStory(voiceMode = VoiceMode.FEMALE_ONLY) }
+        binding.generateButton.setOnClickListener { generateStory(voiceMode = VoiceMode.DIALOGUE) }
         binding.playPauseButton.setOnClickListener { togglePlayback() }
         binding.shareButton.setOnClickListener { shareAudio() }
 
@@ -358,14 +360,14 @@ class MainActivity : AppCompatActivity() {
         if (offlineTts.isDownloaded(voice)) {
             val mb = offlineTts.modelSizeMb(voice)
             binding.offlineModelStatus.text = String.format(
-                "រួចរាល់ (%.1f MB) — 100%% Offline (6 សំឡេងតួអង្គច្បាស់!)",
+                "រួចរាល់ (%.1f MB) — 100%% Offline (មាន ប្រុស + ស្រី ច្បាស់!)",
                 mb
             )
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_success))
             binding.downloadModelButton.text = "ទាញយកឡើងវិញ (Re-download Story Pack)"
         } else {
             binding.offlineModelStatus.text =
-                "មិនទាន់ទាញយកទេ (${voice.approxSizeLabel})។ សូមចុចទាញយកតែម្ដង ដើម្បីប្រើ 6 សំឡេង Offline!"
+                "មិនទាន់ទាញយកទេ (${voice.approxSizeLabel})។ សូមចុចទាញយកតែម្ដង ដើម្បីប្រើសំឡេង ប្រុស + ស្រី Offline!"
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_text_muted))
             binding.downloadModelButton.text = getString(R.string.download_model_btn)
         }
@@ -429,6 +431,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setBusy(busy: Boolean, message: String? = null) {
+        binding.generateMaleButton.isEnabled = !busy
+        binding.generateFemaleButton.isEnabled = !busy
         binding.generateButton.isEnabled = !busy
         binding.downloadModelButton.isEnabled = !busy
         binding.maleVoiceSpinner.isEnabled = !busy
@@ -480,37 +484,57 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun generateStory() {
+    private enum class VoiceMode(val khmerLabel: String, val fileTag: String) {
+        MALE_ONLY("សំឡេងប្រុស", "male"),
+        FEMALE_ONLY("សំឡេងស្រី", "female"),
+        DIALOGUE("សន្ទនា ប្រុស + ស្រី", "story"),
+    }
+
+    private fun generateStory(voiceMode: VoiceMode = VoiceMode.DIALOGUE) {
         val raw = binding.khmerTextInput.text?.toString().orEmpty()
         val autoTone = binding.autoToneSwitch.isChecked
+        val startVoice = if (voiceMode == VoiceMode.FEMALE_ONLY) selectedFemaleVoice else selectedMaleVoice
         val parsed = DialogueScript.parse(
             rawScript = raw,
-            startVoice = selectedMaleVoice,
+            startVoice = startVoice,
             autoDetectTone = autoTone,
         )
-        // Simple 1-set mapping: every Male line uses selectedMaleVoice, every Female line uses selectedFemaleVoice.
+        // Guarantee exact gender routing for each mode:
+        // MALE_ONLY -> every line uses selectedMaleVoice
+        // FEMALE_ONLY -> every line uses selectedFemaleVoice
+        // DIALOGUE -> every Male line uses selectedMaleVoice, every Female line uses selectedFemaleVoice
         val lines = parsed.map { line ->
-            val mappedVoice = if (line.voice.isMale) selectedMaleVoice else selectedFemaleVoice
-            line.copy(voice = mappedVoice)
+            val mappedVoice = when (voiceMode) {
+                VoiceMode.MALE_ONLY -> selectedMaleVoice
+                VoiceMode.FEMALE_ONLY -> selectedFemaleVoice
+                VoiceMode.DIALOGUE -> if (line.voice.isMale) selectedMaleVoice else selectedFemaleVoice
+            }
+            val mappedRole = when (voiceMode) {
+                VoiceMode.MALE_ONLY -> "ប្រុស"
+                VoiceMode.FEMALE_ONLY -> "ស្រី"
+                VoiceMode.DIALOGUE -> line.displayRole
+            }
+            line.copy(voice = mappedVoice, displayRole = mappedRole)
         }
         if (lines.isEmpty()) {
-            binding.resultStatus.text = "សូមបញ្ចូលសាច់រឿង ឬចុច «គំរូប្រុស-ស្រី»។"
+            binding.resultStatus.text = "សូមបញ្ចូលអត្ថបទ ឬចុច «គំរូប្រុស-ស្រី»។"
             return
         }
         if (!offlineTts.isActiveEngineReady()) {
-            binding.resultStatus.text = "សូមចុចទាញយកសំឡេងរឿងនិទាន (Story Pack) ឬបញ្ចូលម៉ូដែលផ្ទាល់ខ្លួនជាមុនសិន!"
+            binding.resultStatus.text = "សូមចុចទាញយកសំឡេង ប្រុស + ស្រី (~115 MB) ជាមុនសិន!"
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
             return
         }
         val mastering = binding.masterSwitch.isChecked
         val preset = selectedStoryPreset
-        startGenerationProgress("កំពុងចាប់ផ្ដើមបង្កើត «${preset.shortLabel}»...", initialPct = 1, capPct = 3)
-        setBusy(true, "កំពុងបង្កើត «${preset.shortLabel}» (1/${lines.size})...")
+        val modeLabel = voiceMode.khmerLabel
+        startGenerationProgress("កំពុងចាប់ផ្ដើមបង្កើត «$modeLabel»...", initialPct = 1, capPct = 3)
+        setBusy(true, "កំពុងបង្កើត «$modeLabel» (1/${lines.size})...")
         executor.execute {
             try {
                 val t0 = SystemClock.elapsedRealtime()
                 val dir = File(cacheDir, "audio").apply { mkdirs() }
-                val outFile = File(dir, "khmer_story_${preset.id}.wav")
+                val outFile = File(dir, "khmer_${voiceMode.fileTag}_${preset.id}.wav")
                 offlineTts.synthesizeDialogueToWav(
                     lines = lines,
                     outputFile = outFile,
@@ -519,7 +543,7 @@ class MainActivity : AppCompatActivity() {
                     onProgress = { cur, total, line ->
                         runOnUiThread {
                             binding.resultStatus.text =
-                                "កំពុងបង្កើត $cur/$total (${preset.shortLabel}): ${line.displayRole} [${line.tone.khmerLabel}]"
+                                "កំពុងបង្កើត $cur/$total ($modeLabel): ${line.displayRole} [${line.tone.khmerLabel}]"
                         }
                     },
                     onPercentSpan = { startPct, endPct, label ->
@@ -534,10 +558,10 @@ class MainActivity : AppCompatActivity() {
                 )
                 val elapsed = (SystemClock.elapsedRealtime() - t0) / 1000.0
                 runOnUiThread {
-                    finishGenerationProgress("បង្កើតរឿងនិទានរួចរាល់ 100%!")
+                    finishGenerationProgress("បង្កើត «$modeLabel» រួចរាល់ 100%!")
                     handleAudioReady(
                         outFile,
-                        String.format("រួចរាល់ 100%%! «%s» (%d បន្ទាត់) • %.2fs", preset.shortLabel, lines.size, elapsed)
+                        String.format("រួចរាល់ 100%%! «%s» (%d បន្ទាត់) • %.2fs", modeLabel, lines.size, elapsed)
                     )
                 }
             } catch (e: Exception) {

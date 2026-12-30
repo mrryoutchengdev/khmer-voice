@@ -459,7 +459,8 @@ class OfflineKhmerTts(private val filesDir: File) {
             null
         }
         doLowerCase = meta.optBoolean("do_lower_case", false)
-        numSpeakers = (meta.optJSONArray("speakers")?.length() ?: 1).coerceAtLeast(1)
+        val speakersArr = meta.optJSONArray("speakers")
+        numSpeakers = (speakersArr?.length() ?: meta.optInt("num_speakers", 1)).coerceAtLeast(1)
         sampleRate = meta.optInt("sample_rate", DEFAULT_SAMPLE_RATE)
         defaultNoiseScale = meta.optDouble("default_noise_scale", 0.667).toFloat()
         defaultLengthScale = meta.optDouble("default_length_scale", 1.0).toFloat()
@@ -858,7 +859,7 @@ class OfflineKhmerTts(private val filesDir: File) {
                     connectTimeout = 30_000
                     readTimeout = 120_000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.14.0")
+                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.15.0")
                 }
                 val code = c.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {
