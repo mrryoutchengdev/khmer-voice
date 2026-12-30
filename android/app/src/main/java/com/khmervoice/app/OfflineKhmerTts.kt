@@ -42,9 +42,9 @@ data class OfflineVoice(
 /**
  * 100% offline, on-device multi-voice Khmer Text-to-Speech engine powered by ONNX Runtime.
  *
- * Default pack: **6-Voice Multi-Speaker Khmer VITS (`khmer_multi_v1.onnx`, 22,050 Hz, CC-BY-SA-4.0)**
- * exported from `Lykheang/khmer_vits_tts_v1` (36.6 h, Khmer ASR Cultural Dataset by Digital Divide Data).
- * Also keeps legacy single-speaker packs (`sengtha/khmer-tts-female-v2` & `sengtha/khmer-tts-male-v2`).
+ * Default pack: **2-Voice Khmer VITS (`khmer_multi_v1.onnx`, 22,050 Hz, CC-BY-SA-4.0)**
+ * featuring 1 Male (`m-adt2-0002`, 9.6h) and 1 Female (`f-adt2-0002`, 8.5h) exported from
+ * `Lykheang/khmer_vits_tts_v1` (Khmer ASR Cultural Dataset by Digital Divide Data).
  */
 class OfflineKhmerTts(private val filesDir: File) {
 
@@ -52,7 +52,7 @@ class OfflineKhmerTts(private val filesDir: File) {
         const val DEFAULT_SAMPLE_RATE = 22_050
 
         private const val MULTI_PACK_ID = "multi_v1"
-        private const val MULTI_PACK_LABEL = "6-Voice Pack (22.05 kHz)"
+        private const val MULTI_PACK_LABEL = "2-Voice Pack (22.05 kHz)"
         private const val MULTI_DIR = "khmer_multi_v1"
         private const val MULTI_MODEL_FILE = "khmer_multi_v1.onnx"
         private const val MULTI_META_FILE = "khmer_multi_v1_meta.json"
@@ -61,7 +61,7 @@ class OfflineKhmerTts(private val filesDir: File) {
         private const val MULTI_META_URL =
             "https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/khmer_multi_v1_meta.json"
         private const val MULTI_CREDIT =
-            "6-Voice Pack: mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD Khmer ASR Cultural Dataset, 22.05 kHz, CC-BY-SA-4.0)."
+            "2-Voice Pack (1 Male + 1 Female): mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD Khmer ASR Cultural Dataset, 22.05 kHz, CC-BY-SA-4.0)."
 
         private fun multiVoice(
             id: String,
@@ -79,70 +79,27 @@ class OfflineKhmerTts(private val filesDir: File) {
             metaFileName = MULTI_META_FILE,
             primaryModelUrl = MULTI_MODEL_URL,
             primaryMetaUrl = MULTI_META_URL,
-            primaryLabel = "6-Voice Pack",
+            primaryLabel = "2-Voice Pack",
             speakerId = speakerId,
             useKhmerNormalizer = true,
             approxSizeLabel = "~115 MB",
             creditText = MULTI_CREDIT,
         )
 
-        val MALE_MAIN_1 = multiVoice("multi_m2", "Male 1 — Deep & Rich (ប្រុស 9.6h ★)", "Male 1", 9L)
-        val MALE_MAIN_2 = multiVoice("multi_m1", "Male 2 — Warm & Clear (ប្រុស 7.0h ★)", "Male 2", 5L)
-        val MALE_MAIN_3 = multiVoice("multi_m3", "Male 3 — Steady (ប្រុស 1.8h)", "Male 3", 6L)
-        val MALE_MAIN_4 = multiVoice("multi_m4", "Male 4 — Crisp (ប្រុស 1.2h)", "Male 4", 7L)
-        val FEMALE_MAIN_1 = multiVoice("multi_f2", "Female 1 — Natural (ស្រី 8.5h ★)", "Female 1", 3L)
-        val FEMALE_MAIN_2 = multiVoice("multi_f1", "Female 2 — Friendly (ស្រី 8.3h ★)", "Female 2", 1L)
-
-        val FEMALE_LEGACY = OfflineVoice(
-            id = "female",
-            packId = "female_v2",
-            packLabel = "Female v2 (22.05 kHz)",
-            displayName = "Legacy Female — sengtha v2 (22 kHz)",
-            shortLabel = "Female v2",
-            dirName = "khmer_tts_v2",
-            modelFileName = "model.onnx",
-            metaFileName = "tts_meta.json",
-            primaryModelUrl = "https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/model.onnx",
-            primaryMetaUrl = "https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/tts_meta.json",
-            primaryLabel = "khmer-voice-tts-small (female v2)",
-            fallbackModelUrl = "https://huggingface.co/sengtha/khmer-tts-female-v2/resolve/main/khmer_tts_v3.onnx",
-            fallbackMetaUrl = "https://huggingface.co/sengtha/khmer-tts-female-v2/resolve/main/tts_meta.json",
-            fallbackLabel = "sengtha/khmer-tts-female-v2",
-            approxSizeLabel = "~78 MB",
-            creditText = "Legacy Female: mrryoutchengdev/khmer-voice-tts-small/model.onnx (sengtha/khmer-tts-female-v2, DDD-Cambodia, CC-BY-SA-4.0).",
-        )
-
-        val MALE_LEGACY = OfflineVoice(
-            id = "male",
-            packId = "male_v2",
-            packLabel = "Male v2 (16 kHz)",
-            displayName = "Legacy Male — sengtha v2 (16 kHz)",
-            shortLabel = "Male v2",
-            dirName = "khmer_tts_male_v2",
-            modelFileName = "male.onnx",
-            metaFileName = "male_meta.json",
-            primaryModelUrl = "https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/male.onnx",
-            primaryMetaUrl = "https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/male_meta.json",
-            primaryLabel = "khmer-voice-tts-small (male v2)",
-            approxSizeLabel = "~109 MB",
-            creditText = "Legacy Male: mrryoutchengdev/khmer-voice-tts-small/male.onnx (sengtha/khmer-tts-male-v2, 16 kHz VITS; upstream license unspecified).",
-        )
+        val MALE_VOICE = multiVoice("male_main", "ប្រុស (Male)", "ប្រុស (Male)", 9L)
+        val FEMALE_VOICE = multiVoice("female_main", "ស្រី (Female)", "ស្រី (Female)", 3L)
 
         val AVAILABLE_VOICES: List<OfflineVoice> = listOf(
-            MALE_MAIN_1,
-            MALE_MAIN_2,
-            FEMALE_MAIN_1,
-            FEMALE_MAIN_2,
-            MALE_MAIN_3,
-            MALE_MAIN_4,
-            FEMALE_LEGACY,
-            MALE_LEGACY,
+            MALE_VOICE,
+            FEMALE_VOICE,
         )
 
-        val DEFAULT_VOICE: OfflineVoice = MALE_MAIN_1
+        val DEFAULT_VOICE: OfflineVoice = MALE_VOICE
 
-        fun voiceById(id: String?): OfflineVoice =
-            AVAILABLE_VOICES.firstOrNull { it.id == id } ?: DEFAULT_VOICE
+        fun voiceById(id: String?): OfflineVoice = when (id) {
+            "female_main", "multi_f2", "multi_f1", "female" -> FEMALE_VOICE
+            else -> MALE_VOICE
+        }
 
         private val SENTENCE_SPLIT_REGEX = Regex("""(?<=[។៕?!])\s*""")
     }
@@ -490,7 +447,7 @@ class OfflineKhmerTts(private val filesDir: File) {
                     connectTimeout = 30_000
                     readTimeout = 120_000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.5.0")
+                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.6.0")
                 }
                 val code = c.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {

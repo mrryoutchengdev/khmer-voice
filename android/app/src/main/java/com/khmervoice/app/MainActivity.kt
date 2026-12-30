@@ -37,14 +37,6 @@ class MainActivity : AppCompatActivity() {
     private var lastAudioFile: File? = null
     private var mediaPlayer: MediaPlayer? = null
 
-    private val tonePresets = listOf(
-        Triple("Natural (ធម្មជាតិ — ណែនាំ)", 0.0f, 1.00f),
-        Triple("Storyteller — Calm (និទានរឿង)", 0.0f, 0.90f),
-        Triple("News Anchor — Clear (អានព័ត៌មាន)", 0.0f, 1.08f),
-        Triple("Deep / Serious (សំឡេងធ្ងន់)", -2.0f, 0.95f),
-        Triple("Light & Bright (ស្រាលស្រទន់)", 1.5f, 1.05f),
-    )
-
     private val pickAudioLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -68,8 +60,8 @@ class MainActivity : AppCompatActivity() {
         binding.serverUrlInput.setText(prefs.getString("server_url", ""))
         binding.apiKeyInput.setText(prefs.getString("api_key", ""))
         setupRemoteVoiceAdapter(remoteVoiceIds)
-        setupOfflineVoiceSpinner()
-        setupToneSpinner()
+        setupVoiceToggle()
+        setupToneToggle()
         refreshOfflineModelStatus()
 
         binding.pitchSlider.addOnChangeListener { _, value, _ ->
@@ -99,63 +91,62 @@ class MainActivity : AppCompatActivity() {
         binding.cloneButton.setOnClickListener { cloneViaRemote() }
     }
 
-    private fun setupOfflineVoiceSpinner() {
-        val voices = OfflineKhmerTts.AVAILABLE_VOICES
-        val labels = voices.map { it.displayName }
-        binding.offlineVoiceSpinner.adapter = ArrayAdapter(
-            this, android.R.layout.simple_spinner_dropdown_item, labels
-        )
-        val initialIdx = voices.indexOfFirst { it.id == selectedOfflineVoice.id }.coerceAtLeast(0)
-        binding.offlineVoiceSpinner.setSelection(initialIdx, false)
-        binding.offlineVoiceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val chosen = voices[position]
-                selectedOfflineVoice = chosen
-                prefs.edit().putString("offline_voice_id", chosen.id).apply()
-                refreshOfflineModelStatus()
+    private fun setupVoiceToggle() {
+        val checkedId = if (selectedOfflineVoice.id == OfflineKhmerTts.FEMALE_VOICE.id) {
+            R.id.btnVoiceFemale
+        } else {
+            R.id.btnVoiceMale
+        }
+        binding.voiceToggleGroup.check(checkedId)
+        binding.voiceToggleGroup.addOnButtonCheckedListener { _, buttonId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val chosen = if (buttonId == R.id.btnVoiceFemale) {
+                OfflineKhmerTts.FEMALE_VOICE
+            } else {
+                OfflineKhmerTts.MALE_VOICE
             }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            selectedOfflineVoice = chosen
+            prefs.edit().putString("offline_voice_id", chosen.id).apply()
+            refreshOfflineModelStatus()
         }
     }
 
-    private fun setupToneSpinner() {
-        val labels = tonePresets.map { it.first }
-        binding.toneSpinner.adapter = ArrayAdapter(
-            this, android.R.layout.simple_spinner_dropdown_item, labels
-        )
-        binding.toneSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val (_, pitch, speed) = tonePresets[position]
-                binding.pitchSlider.value = pitch
-                binding.speedSlider.value = speed
+    private fun setupToneToggle() {
+        binding.toneToggleGroup.check(R.id.btnToneNormal)
+        binding.toneToggleGroup.addOnButtonCheckedListener { _, buttonId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            when (buttonId) {
+                R.id.btnToneHeavy -> {
+                    binding.pitchSlider.value = -2.0f
+                    binding.speedSlider.value = 0.95f
+                }
+                R.id.btnToneLight -> {
+                    binding.pitchSlider.value = 2.0f
+                    binding.speedSlider.value = 1.05f
+                }
+                else -> {
+                    binding.pitchSlider.value = 0.0f
+                    binding.speedSlider.value = 1.00f
+                }
             }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
     }
 
     private fun refreshOfflineModelStatus() {
         val voice = selectedOfflineVoice
-        val installedPacks = offlineTts.installedPackLabels()
-        val summarySuffix = if (installedPacks.isNotEmpty()) {
-            " • Installed: ${installedPacks.joinToString(", ")}"
-        } else {
-            ""
-        }
         binding.offlineCreditText.text = voice.creditText
 
         if (offlineTts.isDownloaded(voice)) {
             val mb = offlineTts.modelSizeMb(voice)
             binding.offlineModelStatus.text = String.format(
-                "%s ready via %s (%.1f MB) — 100%% Offline%s",
-                voice.shortLabel, voice.packLabel, mb, summarySuffix
+                "%s ready (%.1f MB) — 100%% Offline (ប្រើបានទាំង ២ តួអង្គ!)",
+                voice.shortLabel, mb
             )
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_success))
             binding.downloadModelButton.text = "Re-download ${voice.packLabel}"
         } else {
             binding.offlineModelStatus.text =
-                "${voice.packLabel} not downloaded yet (${voice.approxSizeLabel}). Tap below once to save it offline$summarySuffix"
+                "${voice.packLabel} not downloaded yet (${voice.approxSizeLabel}). Tap below once to save both Male & Female offline!"
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_text_muted))
             binding.downloadModelButton.text = "Download ${voice.packLabel} (${voice.approxSizeLabel})"
         }
@@ -165,7 +156,11 @@ class MainActivity : AppCompatActivity() {
         binding.loadingBar.visibility = if (busy) View.VISIBLE else View.GONE
         binding.generateButton.isEnabled = !busy
         binding.downloadModelButton.isEnabled = !busy
-        binding.offlineVoiceSpinner.isEnabled = !busy
+        binding.btnVoiceMale.isEnabled = !busy
+        binding.btnVoiceFemale.isEnabled = !busy
+        binding.btnToneHeavy.isEnabled = !busy
+        binding.btnToneNormal.isEnabled = !busy
+        binding.btnToneLight.isEnabled = !busy
         binding.generateRemoteButton.isEnabled = !busy
         binding.cloneButton.isEnabled = !busy
         binding.connectButton.isEnabled = !busy

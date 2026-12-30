@@ -14,6 +14,12 @@
     <string name="play_btn">Play</string>
     <string name="pause_btn">Pause</string>
     <string name="share_btn">Share / Save</string>
-    <string name="offline_voice_label">Offline Voice Model (សំឡេងពិត)</string>
-    <string name="offline_credit">Offline voices: mrryoutchengdev/khmer-voice-tts-small — 6-Voice Pack (Lykheang/khmer_vits_tts_v1, 36.6h DDD, CC-BY-SA-4.0), Female v2 (sengtha/khmer-tts-female-v2, CC-BY-SA-4.0), Male v2 (sengtha/khmer-tts-male-v2).</string>
+    <string name="offline_voice_label">តួអង្គ (Character — 1 Male / 1 Female)</string>
+    <string name="voice_male_btn">ប្រុស (Male)</string>
+    <string name="voice_female_btn">ស្រី (Female)</string>
+    <string name="tone_mode_label">កម្រិតសំឡេង (ធ្ងន់ / ធម្មជាតិ / ស្រាល)</string>
+    <string name="tone_heavy_btn">ធ្ងន់</string>
+    <string name="tone_normal_btn">ធម្មជាតិ</string>
+    <string name="tone_light_btn">ស្រាល</string>
+    <string name="offline_credit">2-Voice Pack: mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD, 22.05 kHz, CC-BY-SA-4.0).</string>
 </resources>
