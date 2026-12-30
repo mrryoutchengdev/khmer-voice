@@ -1,6 +1,7 @@
 # khmer-voice (សំឡេងខ្មែរ)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-voice/blob/main/notebooks/khmer_voice_colab.ipynb)
+[![VoxPocket Story Studio](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-voice/blob/main/notebooks/voxpocket_story_colab.ipynb)
 [![Train Custom Voice](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-voice/blob/main/notebooks/train_custom_khmer_vits.ipynb)
 [![PyPI version](https://img.shields.io/pypi/v/khmer-voice.svg)](https://pypi.org/project/khmer-voice/)
 [![GitHub](https://img.shields.io/badge/GitHub-mrryoutchengdev%2Fkhmer--voice-blue?logo=github)](https://github.com/mrryoutchengdev/khmer-voice)
@@ -53,6 +54,8 @@ khmer-voice/
 │   ├── profiles.json            # Display names, descriptions, style defaults
 │   └── README.md                # Recording & replacement instructions
 ├── scripts/
+│   ├── download_hf_khmer_dataset.py  # Shortcut loader for free open Khmer HF datasets
+│   ├── generate_synthetic_dataset.py # Zero-recording VoxCPM2 Voice Design + anchor-lock dataset generator
 │   ├── prepare_khmer_dataset.py # Custom Khmer VITS dataset tool (split / build / validate)
 │   ├── export_custom_vits_onnx.py # Export trained G_latest.pt -> APK-compatible dynamic ONNX
 │   └── generate_sample_voices.py # Optional VoxCPM2 Voice Design preset generator
@@ -61,6 +64,7 @@ khmer-voice/
 │   └── RECORDING_GUIDE_KM.md    # Step-by-step Khmer guide (Record -> Colab -> APK)
 ├── notebooks/
 │   ├── khmer_voice_colab.ipynb  # Ready-to-run Google Colab TTS & cloning notebook
+│   ├── voxpocket_story_colab.ipynb # 44.1 kHz Khmer storytelling studio (VoxPocket v6.3, 11 styles)
 │   └── train_custom_khmer_vits.ipynb # Train custom Khmer voice model (VITS -> ONNX)
 ├── tests/
 │   ├── test_voices.py
