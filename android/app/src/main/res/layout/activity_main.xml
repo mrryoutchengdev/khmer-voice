@@ -45,7 +45,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Offline Model Status Card -->
+        <!-- Offline Story Voice Pack Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -63,63 +63,50 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="On-Device Offline Engine (No Colab Needed)"
+                    android:text="កញ្ចប់សំឡេងរឿងនិទាន (6 សំឡេង • 100% Offline)"
                     android:textColor="@color/kv_text"
                     android:textSize="14sp"
                     android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/offline_voice_label"
-                    android:textColor="@color/kv_text"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.button.MaterialButtonToggleGroup
-                    android:id="@+id/voiceToggleGroup"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    app:selectionRequired="true"
-                    app:singleSelection="true">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnVoiceMale"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/voice_male_btn" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnVoiceFemale"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/voice_female_btn" />
-                </com.google.android.material.button.MaterialButtonToggleGroup>
 
                 <TextView
                     android:id="@+id/offlineModelStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Checking offline model..."
+                    android:text="កំពុងពិនិត្យ Model..."
                     android:textColor="@color/kv_text_muted"
                     android:textSize="13sp" />
 
-                <ProgressBar
-                    android:id="@+id/downloadProgressBar"
-                    style="?android:attr/progressBarStyleHorizontal"
+                <LinearLayout
+                    android:id="@+id/downloadProgressContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:max="100"
-                    android:progress="0"
-                    android:visibility="gone" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <ProgressBar
+                        android:id="@+id/downloadProgressBar"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:indeterminate="false"
+                        android:max="100"
+                        android:progress="1" />
+
+                    <TextView
+                        android:id="@+id/downloadPercentText"
+                        android:layout_width="52dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:gravity="end"
+                        android:text="1%"
+                        android:textColor="@color/kv_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/downloadModelButton"
@@ -140,7 +127,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Synthesize Card (Offline by default!) -->
+        <!-- Pure Storytelling Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -155,39 +142,26 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <com.google.android.material.button.MaterialButtonToggleGroup
-                    android:id="@+id/modeToggleGroup"
-                    android:layout_width="match_parent"
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
-                    app:checkedButton="@id/btnModeDialogue"
-                    app:selectionRequired="true"
-                    app:singleSelection="true">
+                    android:text="@string/story_preset_label"
+                    android:textColor="@color/kv_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnModeSingle"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/mode_single_btn"
-                        android:textSize="12sp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnModeDialogue"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/mode_dialogue_btn"
-                        android:textSize="12sp" />
-                </com.google.android.material.button.MaterialButtonToggleGroup>
+                <Spinner
+                    android:id="@+id/storyPresetSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="8dp" />
 
                 <TextView
                     android:id="@+id/inputHeaderLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Khmer Text (អត្ថបទខ្មែរ)"
+                    android:text="@string/story_input_label"
                     android:textColor="@color/kv_text"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -196,7 +170,7 @@
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp">
+                    android:layout_marginTop="6dp">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/khmerTextInput"
@@ -204,190 +178,59 @@
                         android:layout_height="wrap_content"
                         android:gravity="top|start"
                         android:inputType="textMultiLine|textCapSentences"
-                        android:minLines="3"
-                        android:text="@string/default_khmer_text"
-                        android:textSize="16sp" />
+                        android:minLines="6"
+                        android:textSize="15sp" />
                 </com.google.android.material.textfield.TextInputLayout>
 
-                <!-- Single-Voice Controls -->
-                <LinearLayout
-                    android:id="@+id/singleControlsContainer"
+                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical">
+                    android:layout_marginTop="8dp"
+                    android:text="@string/dialogue_hint"
+                    android:textColor="@color/kv_text_muted"
+                    android:textSize="12sp" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="@string/tone_mode_label"
-                        android:textColor="@color/kv_text"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <com.google.android.material.button.MaterialButtonToggleGroup
-                        android:id="@+id/toneToggleGroup"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        app:checkedButton="@id/btnToneNormal"
-                        app:selectionRequired="true"
-                        app:singleSelection="true">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnToneHeavy"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/tone_heavy_btn"
-                            android:textSize="12sp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnToneNormal"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/tone_normal_btn"
-                            android:textSize="12sp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnToneLight"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/tone_light_btn"
-                            android:textSize="12sp" />
-                    </com.google.android.material.button.MaterialButtonToggleGroup>
-
-                    <TextView
-                        android:id="@+id/pitchLabel"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Pitch / Tone: 0.0 st"
-                        android:textColor="@color/kv_text_muted"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/pitchSlider"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:stepSize="0.5"
-                        android:value="0.0"
-                        android:valueFrom="-6.0"
-                        android:valueTo="6.0" />
-
-                    <TextView
-                        android:id="@+id/speedLabel"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Speed: 0.95x"
-                        android:textColor="@color/kv_text_muted"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/speedSlider"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:stepSize="0.05"
-                        android:value="0.95"
-                        android:valueFrom="0.75"
-                        android:valueTo="1.5" />
-
-                    <TextView
-                        android:id="@+id/clarityLabel"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/clarity_label_default"
-                        android:textColor="@color/kv_text_muted"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/claritySlider"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:stepSize="0.05"
-                        android:value="0.45"
-                        android:valueFrom="0.30"
-                        android:valueTo="0.75" />
-                </LinearLayout>
-
-                <!-- Multi-Character Dialogue / Sequence Controls -->
                 <LinearLayout
-                    android:id="@+id/dialogueControlsContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="vertical"
-                    android:visibility="gone">
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/sampleDialogueButton"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="@string/story_preset_label"
-                        android:textColor="@color/kv_text"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <Spinner
-                        android:id="@+id/storyPresetSpinner"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="4dp"
-                        android:layout_marginBottom="6dp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/dialogue_hint"
-                        android:textColor="@color/kv_text_muted"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="@string/dialogue_sample_btn"
                         android:textSize="12sp" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/autoFormatDialogueButton"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/sampleDialogueButton"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:text="@string/dialogue_sample_btn"
-                            android:textSize="12sp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/autoFormatDialogueButton"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/dialogue_auto_btn"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/autoToneSwitch"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:checked="true"
-                        android:text="@string/dialogue_auto_tone_label"
-                        android:textColor="@color/kv_text"
+                        android:layout_weight="1"
+                        android:text="@string/dialogue_auto_btn"
                         android:textSize="12sp" />
                 </LinearLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/autoToneSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:checked="true"
+                    android:text="@string/dialogue_auto_tone_label"
+                    android:textColor="@color/kv_text"
+                    android:textSize="12sp" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/masterSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="2dp"
                     android:checked="true"
                     android:text="@string/master_switch_label"
                     android:textColor="@color/kv_text"
@@ -396,19 +239,59 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/generateButton"
                     android:layout_width="match_parent"
-                    android:layout_height="52dp"
+                    android:layout_height="54dp"
                     android:layout_marginTop="10dp"
-                    android:text="@string/generate_offline_btn"
+                    android:text="@string/generate_dialogue_btn"
                     android:textSize="15sp" />
 
-                <ProgressBar
-                    android:id="@+id/loadingBar"
-                    style="?android:attr/progressBarStyleHorizontal"
+                <!-- Real 1% -> 100% Determinate Progress Section -->
+                <LinearLayout
+                    android:id="@+id/generationProgressContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:indeterminate="true"
-                    android:visibility="gone" />
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/progressStageText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:text="កំពុងរៀបចំ..."
+                            android:textColor="@color/kv_text"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/progressPercentText"
+                            android:layout_width="58dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:gravity="end"
+                            android:text="1%"
+                            android:textColor="@color/kv_primary"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <ProgressBar
+                        android:id="@+id/loadingBar"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:indeterminate="false"
+                        android:max="100"
+                        android:progress="1" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -430,7 +313,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Output Audio"
+                    android:text="សំឡេងរឿងនិទាន (Output Audio)"
                     android:textColor="@color/kv_text"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -440,7 +323,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Ready."
+                    android:text="រួចរាល់សម្រាប់បង្កើតរឿង។"
                     android:textColor="@color/kv_text_muted"
                     android:textSize="13sp" />
 
@@ -471,7 +354,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Optional Remote Server Section (for 2B VoxCPM2 Voice Cloning) -->
+        <!-- Optional Remote Server Section (collapsed by default) -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -544,7 +427,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Only needed for 2B VoxCPM2 custom voice cloning."
+                        android:text="Only needed for remote GPU voice cloning."
                         android:textColor="@color/kv_text_muted"
                         android:textSize="12sp" />
 

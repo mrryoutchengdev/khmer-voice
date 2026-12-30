@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Khmer Voice</string>
-    <string name="app_subtitle">និទានខ្មែរ • 100% Offline Multi-Voice Storytelling</string>
-    <string name="default_khmer_text">សួស្តី! សូមស្វាគមន៍មកកាន់ប្រព័ន្ធបម្លែងអត្ថបទខ្មែរទៅជាសំឡេង។</string>
-    <string name="download_model_btn">Download Story Voice Pack (ទាញយក Model)</string>
-    <string name="generate_offline_btn">Generate Speech Offline (បង្កើតសំឡេង)</string>
+    <string name="app_name">កម្មវិធីនិទានរឿង</string>
+    <string name="app_subtitle">និទានរឿងខ្មែរច្រើនតួអង្គ • 100% Offline</string>
+    <string name="download_model_btn">ទាញយកសំឡេងរឿងនិទាន (Story Pack ~115 MB)</string>
+    <string name="generate_dialogue_btn">បង្កើតរឿងនិទាន (Generate Story)</string>
     <string name="generate_remote_btn">Generate via Server</string>
     <string name="server_hint">https://xxxx.trycloudflare.com or http://192.168.1.10:8000</string>
     <string name="api_key_hint">API Key (optional)</string>
@@ -14,22 +13,12 @@
     <string name="play_btn">Play</string>
     <string name="pause_btn">Pause</string>
     <string name="share_btn">Share / Save</string>
-    <string name="offline_voice_label">សំឡេងគោល (សម្រាប់អានធម្មតា / Single Mode)</string>
-    <string name="voice_male_btn">ប្រុស (អ្នកនិទាន)</string>
-    <string name="voice_female_btn">ស្រី (តួឯកស្រី)</string>
-    <string name="tone_mode_label">កម្រិតសំឡេង (ធ្ងន់ / ធម្មជាតិ / ស្រាល)</string>
-    <string name="tone_heavy_btn">ធ្ងន់</string>
-    <string name="tone_normal_btn">ធម្មជាតិ</string>
-    <string name="tone_light_btn">ស្រាល</string>
-    <string name="clarity_label_default">ភាពរស់រវើក (Smoothness): 0.45</string>
     <string name="master_switch_label">Audiobook Mastering (សំឡេងកក់ក្តៅ &amp; ច្បាស់)</string>
-    <string name="mode_single_btn">អានធម្មតា</string>
-    <string name="mode_dialogue_btn">រឿងនិទាន / សន្ទនា</string>
-    <string name="generate_dialogue_btn">Generate Story (បង្កើតរឿងនិទានតាមលំដាប់)</string>
-    <string name="dialogue_hint">តួអង្គច្បាស់មិនជាន់គ្នា៖ អ្នកនិទាន (សំឡេងបុរសចាស់ទុំ), អ្នកនិទានស្រី, ព្រះអង្គម្ចាស់/តួឯកប្រុស/សង្សារប្រុស, ព្រះនាង/តួឯកស្រី/សង្សារស្រី, តួរង, តួកាច/យក្ស, លោកតា/ព្រះរាជា, លោកយាយ, ក្មេង — tag [កក់ក្តៅ/ស្រទន់/កម្សត់/ធ្ងន់/តឹង/ខឹង/ស្រាល]។ ដាក់បន្ទាត់ទទេ = ប្តូរឈុត • ដាក់ ... = ផ្អាករំភើប!</string>
+    <string name="story_input_label">សាច់រឿង (Story Script)</string>
+    <string name="dialogue_hint">តួអង្គ៖ អ្នកនិទាន, អ្នកនិទានស្រី, ព្រះអង្គម្ចាស់/តួឯកប្រុស/សង្សារប្រុស, ព្រះនាង/តួឯកស្រី/សង្សារស្រី, តួរង, តួកាច/យក្ស, លោកតា/ព្រះរាជា, លោកយាយ, ក្មេង — tag [កក់ក្តៅ/ស្រទន់/កម្សត់/ធ្ងន់/តឹង/ខឹង/ស្រាល]។ ដាក់បន្ទាត់ទទេ = ប្តូរឈុត • ដាក់ ... = ផ្អាករំភើប!</string>
     <string name="story_preset_label">ប្រភេទរឿង (និទានខ្មែរ / ស្នេហា-សង្សារ / ផតខាស / ឈ្លោះ / ខ្មោច / ព័ត៌មាន / កុមារ)</string>
     <string name="dialogue_sample_btn">គំរូសាច់រឿង</string>
     <string name="dialogue_auto_btn">អូតូរៀបតួអង្គ</string>
     <string name="dialogue_auto_tone_label">អូតូរកអារម្មណ៍ (កក់ក្តៅ/ស្រទន់/កម្សត់/ធ្ងន់/តឹង/ខឹង)</string>
-    <string name="offline_credit">Story Voice Pack (6 distinct voices, 0 extra download): mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD, 22.05 kHz, CC-BY-SA-4.0).</string>
+    <string name="offline_credit">Story Voice Pack (6 distinct voices, 100% offline): mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD, 22.05 kHz, CC-BY-SA-4.0).</string>
 </resources>

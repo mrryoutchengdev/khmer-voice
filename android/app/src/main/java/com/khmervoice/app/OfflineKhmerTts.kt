@@ -272,31 +272,32 @@ class OfflineKhmerTts(private val filesDir: File) {
         var lastError: Exception? = null
         for ((urls, labelName) in sources) {
             try {
-                onProgress("Downloading vocabulary ($labelName)...", 2)
+                onProgress("កំពុងទាញយកវចនានុក្រម ($labelName)...", 1)
                 downloadFile(urls.first, File(dir, "${voice.metaFileName}.tmp"), meta) { _, _ -> }
 
-                onProgress("Downloading ${voice.packLabel}...", 5)
+                onProgress("កំពុងទាញយក ${voice.packLabel}...", 3)
                 downloadFile(urls.second, File(dir, "${voice.modelFileName}.tmp"), mf) { read, total ->
-                    val pct = if (total > 0L) ((read * 95L) / total).toInt().coerceIn(5, 99) else 50
+                    val pct = if (total > 0L) (3 + ((read * 95L) / total).toInt()).coerceIn(3, 98) else 50
                     val mbRead = read / (1024.0 * 1024.0)
                     if (total > 0L) {
                         val mbTotal = total / (1024.0 * 1024.0)
                         onProgress(
-                            String.format("Downloading %s: %.1f / %.1f MB", labelName, mbRead, mbTotal),
+                            String.format("កំពុងទាញយក %s: %.1f / %.1f MB", labelName, mbRead, mbTotal),
                             pct,
                         )
                     } else {
-                        onProgress(String.format("Downloading %s: %.1f MB", labelName, mbRead), pct)
+                        onProgress(String.format("កំពុងទាញយក %s: %.1f MB", labelName, mbRead), pct)
                     }
                 }
+                onProgress("កំពុងរៀបចំ Model ឲ្យដំណើរការ...", 99)
                 close()
                 ensureLoaded(voice)
-                onProgress("${voice.packLabel} ready offline!", 100)
+                onProgress("ទាញយករួចរាល់! ប្រើបាន 100% Offline", 100)
                 return
             } catch (e: Exception) {
                 lastError = e
                 if (sources.size > 1) {
-                    onProgress("Primary source unavailable, trying fallback...", 5)
+                    onProgress("ប្រភពទី 1 មានបញ្ហា កំពុងសាកល្បងប្រភពបម្រុង...", 2)
                 }
             }
         }
@@ -439,13 +440,25 @@ class OfflineKhmerTts(private val filesDir: File) {
         preset: StoryPreset = StoryPreset.STORYTELLING,
         masterAudio: Boolean = true,
         onProgress: (current: Int, total: Int, line: DialogueLine) -> Unit = { _, _, _ -> },
+        onPercentSpan: (startPct: Int, endPct: Int, label: String) -> Unit = { _, _, _ -> },
     ): File {
         if (lines.isEmpty()) {
             throw IllegalArgumentException("Dialogue script is empty.")
         }
+        onPercentSpan(1, 3, "កំពុងរៀបចំសាច់រឿង និងផ្ទុកសំឡេង...")
+        val weights = lines.map { it.text.trim().length.coerceAtLeast(10) }
+        val totalWeight = weights.sum().coerceAtLeast(1)
+        var cumWeight = 0
+
         val rendered = ArrayList<Pair<FloatArray, Int>>(lines.size)
         for ((idx, line) in lines.withIndex()) {
             onProgress(idx + 1, lines.size, line)
+            val lineStartPct = (3 + ((cumWeight * 91L) / totalWeight).toInt()).coerceIn(3, 93)
+            cumWeight += weights[idx]
+            val lineEndPct = (3 + ((cumWeight * 91L) / totalWeight).toInt()).coerceIn(lineStartPct + 1, 94)
+            val lineLabel = "កំពុងបង្កើត ${idx + 1}/${lines.size} • ${line.displayRole} [${line.tone.khmerLabel}]"
+            onPercentSpan(lineStartPct, lineEndPct, lineLabel)
+
             val combinedPitch = (
                 line.voice.basePitchOffset + line.tone.pitchSemitones + preset.pitchOffset
             ).coerceIn(-4.2f, 4.2f)
@@ -469,6 +482,14 @@ class OfflineKhmerTts(private val filesDir: File) {
                     sentencePauseScale = preset.pauseScale,
                     roomMixOverride = preset.roomMix,
                     masterAudio = masterAudio,
+                    onSentenceSpan = { sentIdx, sentTotal ->
+                        if (sentTotal > 1) {
+                            val span = (lineEndPct - lineStartPct).coerceAtLeast(1)
+                            val sStart = (lineStartPct + ((sentIdx * span) / sentTotal)).coerceIn(lineStartPct, lineEndPct - 1)
+                            val sEnd = (lineStartPct + (((sentIdx + 1) * span) / sentTotal)).coerceIn(sStart + 1, lineEndPct)
+                            onPercentSpan(sStart, sEnd, "$lineLabel (${sentIdx + 1}/$sentTotal)")
+                        }
+                    },
                 )
             } catch (_: IllegalArgumentException) {
                 continue
@@ -494,6 +515,7 @@ class OfflineKhmerTts(private val filesDir: File) {
         if (rendered.isEmpty()) {
             throw IllegalArgumentException("No supported Khmer characters found in dialogue script.")
         }
+        onPercentSpan(95, 98, "កំពុងផ្សំសំឡេង & កែគុណភាព Audiobook...")
         val totalLen = rendered.sumOf { it.first.size + it.second }
         val combined = FloatArray(totalLen)
         var cursor = 0
@@ -501,7 +523,9 @@ class OfflineKhmerTts(private val filesDir: File) {
             wav.copyInto(combined, cursor)
             cursor += wav.size + pauseLen
         }
+        onPercentSpan(98, 99, "កំពុងរក្សាទុកឯកសារសំឡេង...")
         writePcm16Wav(combined, sampleRate, outputFile)
+        onPercentSpan(100, 100, "បង្កើតរឿងនិទានរួចរាល់!")
         return outputFile
     }
 
@@ -515,6 +539,7 @@ class OfflineKhmerTts(private val filesDir: File) {
         sentencePauseScale: Float,
         roomMixOverride: Float?,
         masterAudio: Boolean,
+        onSentenceSpan: (sentIdx: Int, sentTotal: Int) -> Unit = { _, _ -> },
     ): FloatArray {
         ensureLoaded(voice)
         val env = ortEnv ?: error("ONNX Runtime environment unavailable.")
@@ -538,7 +563,9 @@ class OfflineKhmerTts(private val filesDir: File) {
         val tunedNoiseScaleW = noiseScaleW.coerceIn(0.45f, 0.72f)
         val tunedBaseLength = 1.08f
 
-        for ((sent, basePauseSec) in sentencePairs) {
+        for ((sentIdx, pair) in sentencePairs.withIndex()) {
+            val (sent, basePauseSec) = pair
+            onSentenceSpan(sentIdx, sentencePairs.size)
             val ids = try {
                 tokenize(sent, skipBlankChar = voice.useKhmerNormalizer)
             } catch (_: IllegalArgumentException) {
@@ -707,7 +734,7 @@ class OfflineKhmerTts(private val filesDir: File) {
                     connectTimeout = 30_000
                     readTimeout = 120_000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.11.0")
+                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.12.0")
                 }
                 val code = c.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {

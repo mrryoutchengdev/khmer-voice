@@ -4,6 +4,8 @@ import android.content.Intent
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.View
@@ -24,20 +26,40 @@ import java.net.URL
 import java.util.UUID
 import java.util.concurrent.Executors
 
+/**
+ * កម្មវិធីនិទានរឿង — Pure 100% Offline Multi-Voice Khmer Storytelling App.
+ *
+ * Every long-running task (model download, story generation, and optional remote cloning)
+ * reports smooth, real-time determinate progress counting from 1% to 100%.
+ */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var offlineTts: OfflineKhmerTts
     private val executor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("khmer_voice_prefs", MODE_PRIVATE) }
 
     private var remoteVoiceIds = mutableListOf("male_deep", "female_light")
-    private var selectedOfflineVoice: OfflineVoice = OfflineKhmerTts.DEFAULT_VOICE
     private var selectedStoryPreset: StoryPreset = StoryPreset.STORYTELLING
-    private var isDialogueMode: Boolean = false
     private var selectedRefUri: Uri? = null
     private var lastAudioFile: File? = null
     private var mediaPlayer: MediaPlayer? = null
+
+    // Smooth 1% -> 100% progress ticker state (UI thread only)
+    private var currentPercent: Int = 1
+    private var targetCapPercent: Int = 1
+    private var tickerRunning: Boolean = false
+    private val progressTicker = object : Runnable {
+        override fun run() {
+            if (!tickerRunning) return
+            if (currentPercent < targetCapPercent) {
+                currentPercent += 1
+                renderGenerationProgress(currentPercent, null)
+            }
+            mainHandler.postDelayed(this, 180L)
+        }
+    }
 
     private val pickAudioLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -55,9 +77,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         offlineTts = OfflineKhmerTts(filesDir)
-        selectedOfflineVoice = OfflineKhmerTts.voiceById(
-            prefs.getString("offline_voice_id", OfflineKhmerTts.DEFAULT_VOICE.id)
-        )
         selectedStoryPreset = StoryPreset.fromId(
             prefs.getString("story_preset_id", StoryPreset.STORYTELLING.id)
         )
@@ -65,41 +84,27 @@ class MainActivity : AppCompatActivity() {
         binding.serverUrlInput.setText(prefs.getString("server_url", ""))
         binding.apiKeyInput.setText(prefs.getString("api_key", ""))
         setupRemoteVoiceAdapter(remoteVoiceIds)
-        setupModeToggle()
-        setupVoiceToggle()
-        setupToneToggle()
         setupStoryPresetSpinner()
+        binding.khmerTextInput.setText(selectedStoryPreset.sampleScript)
         refreshOfflineModelStatus()
-
-        binding.pitchSlider.addOnChangeListener { _, value, _ ->
-            binding.pitchLabel.text = String.format("Pitch / Tone: %+.1f st", value)
-        }
-        binding.speedSlider.addOnChangeListener { _, value, _ ->
-            binding.speedLabel.text = String.format("Speed: %.2fx", value)
-        }
-        binding.claritySlider.addOnChangeListener { _, value, _ ->
-            binding.clarityLabel.text = String.format("ភាពរស់រវើក (Smoothness): %.2f", value)
-        }
 
         binding.downloadModelButton.setOnClickListener { downloadOfflineModel() }
         binding.sampleDialogueButton.setOnClickListener {
             binding.khmerTextInput.setText(selectedStoryPreset.sampleScript)
-            binding.resultStatus.text = "Loaded ${selectedStoryPreset.shortLabel} sample! Tap Generate Story."
+            binding.resultStatus.text = "បានដាក់គំរូ «${selectedStoryPreset.shortLabel}» រួច! ចុច បង្កើតរឿងនិទាន។"
         }
         binding.autoFormatDialogueButton.setOnClickListener {
             val raw = binding.khmerTextInput.text?.toString().orEmpty()
-            val formatted = DialogueScript.formatAutoScript(raw, startVoice = selectedOfflineVoice)
+            val formatted = DialogueScript.formatAutoScript(raw, startVoice = OfflineKhmerTts.STORY_MALE_VOICE)
             if (formatted.isEmpty()) {
-                binding.resultStatus.text = "Please enter Khmer sentences first."
+                binding.resultStatus.text = "សូមបញ្ចូលអត្ថបទរឿងជាភាសាខ្មែរជាមុនសិន។"
             } else {
                 binding.khmerTextInput.setText(formatted)
                 val count = formatted.lines().count { it.isNotBlank() }
-                binding.resultStatus.text = "Auto-assigned $count story lines (role + mood)!"
+                binding.resultStatus.text = "បានរៀបតួអង្គ & អារម្មណ៍អូតូ ($count បន្ទាត់)!"
             }
         }
-        binding.generateButton.setOnClickListener {
-            if (isDialogueMode) generateOfflineDialogue() else generateOfflineSpeech()
-        }
+        binding.generateButton.setOnClickListener { generateStory() }
         binding.playPauseButton.setOnClickListener { togglePlayback() }
         binding.shareButton.setOnClickListener { shareAudio() }
 
@@ -131,118 +136,93 @@ class MainActivity : AppCompatActivity() {
                 val chosen = presets[position]
                 selectedStoryPreset = chosen
                 prefs.edit().putString("story_preset_id", chosen.id).apply()
-                binding.resultStatus.text = "Preset: ${chosen.shortLabel} (tap គំរូសាច់រឿង for matching example)"
+                binding.resultStatus.text = "ប្រភេទរឿង៖ ${chosen.shortLabel} (ចុច គំរូសាច់រឿង ដើម្បីមើលគំរូ)"
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
     }
 
-    private fun setupModeToggle() {
-        binding.modeToggleGroup.check(R.id.btnModeDialogue)
-        applyModeUi(dialogue = true)
-        binding.modeToggleGroup.addOnButtonCheckedListener { _, buttonId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            applyModeUi(dialogue = (buttonId == R.id.btnModeDialogue))
-        }
-    }
-
-    private fun applyModeUi(dialogue: Boolean) {
-        isDialogueMode = dialogue
-        if (dialogue) {
-            binding.singleControlsContainer.visibility = View.GONE
-            binding.dialogueControlsContainer.visibility = View.VISIBLE
-            binding.inputHeaderLabel.text = "Story Script (អត្ថបទរឿងនិទាន / សន្ទនា)"
-            binding.khmerTextInput.minLines = 5
-            binding.generateButton.text = getString(R.string.generate_dialogue_btn)
-            val currentText = binding.khmerTextInput.text?.toString()?.trim().orEmpty()
-            if (currentText.isEmpty() || currentText == getString(R.string.default_khmer_text)) {
-                binding.khmerTextInput.setText(selectedStoryPreset.sampleScript)
-            }
-        } else {
-            binding.singleControlsContainer.visibility = View.VISIBLE
-            binding.dialogueControlsContainer.visibility = View.GONE
-            binding.inputHeaderLabel.text = "Khmer Text (អត្ថបទខ្មែរ)"
-            binding.khmerTextInput.minLines = 3
-            binding.generateButton.text = getString(R.string.generate_offline_btn)
-        }
-    }
-
-    private fun setupVoiceToggle() {
-        val checkedId = if (selectedOfflineVoice.id == OfflineKhmerTts.FEMALE_VOICE.id) {
-            R.id.btnVoiceFemale
-        } else {
-            R.id.btnVoiceMale
-        }
-        binding.voiceToggleGroup.check(checkedId)
-        binding.voiceToggleGroup.addOnButtonCheckedListener { _, buttonId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            val chosen = if (buttonId == R.id.btnVoiceFemale) {
-                OfflineKhmerTts.FEMALE_VOICE
-            } else {
-                OfflineKhmerTts.MALE_VOICE
-            }
-            selectedOfflineVoice = chosen
-            prefs.edit().putString("offline_voice_id", chosen.id).apply()
-            refreshOfflineModelStatus()
-        }
-    }
-
-    private fun setupToneToggle() {
-        binding.toneToggleGroup.check(R.id.btnToneNormal)
-        binding.toneToggleGroup.addOnButtonCheckedListener { _, buttonId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            when (buttonId) {
-                R.id.btnToneHeavy -> {
-                    binding.pitchSlider.value = -1.5f
-                    binding.speedSlider.value = 0.95f
-                    binding.claritySlider.value = 0.45f
-                }
-                R.id.btnToneLight -> {
-                    binding.pitchSlider.value = 1.5f
-                    binding.speedSlider.value = 1.05f
-                    binding.claritySlider.value = 0.50f
-                }
-                else -> {
-                    binding.pitchSlider.value = 0.0f
-                    binding.speedSlider.value = 0.95f
-                    binding.claritySlider.value = 0.45f
-                }
-            }
-        }
-    }
-
     private fun refreshOfflineModelStatus() {
-        val voice = selectedOfflineVoice
+        val voice = OfflineKhmerTts.DEFAULT_VOICE
         binding.offlineCreditText.text = voice.creditText
 
         if (offlineTts.isDownloaded(voice)) {
             val mb = offlineTts.modelSizeMb(voice)
             binding.offlineModelStatus.text = String.format(
-                "%s ready (%.1f MB) — 100%% Offline (6 សំឡេងខុសគ្នា • រឿងនិទាន & សន្ទនា!)",
-                voice.packLabel, mb
+                "រួចរាល់ (%.1f MB) — 100%% Offline (6 សំឡេងតួអង្គច្បាស់!)",
+                mb
             )
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_success))
-            binding.downloadModelButton.text = "Re-download ${voice.packLabel}"
+            binding.downloadModelButton.text = "ទាញយកឡើងវិញ (Re-download Story Pack)"
         } else {
             binding.offlineModelStatus.text =
-                "${voice.packLabel} not downloaded yet (${voice.approxSizeLabel}). Tap below once to unlock all 6 offline story voices!"
+                "មិនទាន់ទាញយកទេ (${voice.approxSizeLabel})។ សូមចុចទាញយកតែម្ដង ដើម្បីប្រើ 6 សំឡេង Offline!"
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_text_muted))
-            binding.downloadModelButton.text = "Download ${voice.packLabel} (${voice.approxSizeLabel})"
+            binding.downloadModelButton.text = getString(R.string.download_model_btn)
         }
     }
 
+    // --- Smooth 1% -> 100% progress helpers ---
+
+    private fun startGenerationProgress(stage: String, initialPct: Int = 1, capPct: Int = 92) {
+        currentPercent = initialPct.coerceIn(1, 100)
+        targetCapPercent = capPct.coerceIn(currentPercent, 100)
+        binding.generationProgressContainer.visibility = View.VISIBLE
+        renderGenerationProgress(currentPercent, stage)
+        tickerRunning = true
+        mainHandler.removeCallbacks(progressTicker)
+        mainHandler.postDelayed(progressTicker, 180L)
+    }
+
+    private fun updateGenerationSpan(startPct: Int, endPct: Int, stage: String) {
+        val safeStart = startPct.coerceIn(1, 100)
+        val safeEnd = endPct.coerceIn(safeStart, 100)
+        // Never move the displayed counter backwards while stepping through sentences.
+        if (safeStart > currentPercent) {
+            currentPercent = safeStart
+        }
+        targetCapPercent = (safeEnd - 1).coerceAtLeast(currentPercent).coerceAtMost(99)
+        renderGenerationProgress(currentPercent, stage)
+    }
+
+    private fun finishGenerationProgress(stage: String) {
+        tickerRunning = false
+        mainHandler.removeCallbacks(progressTicker)
+        currentPercent = 100
+        targetCapPercent = 100
+        binding.generationProgressContainer.visibility = View.VISIBLE
+        renderGenerationProgress(100, stage)
+    }
+
+    private fun stopGenerationProgressOnError(hideBar: Boolean = false) {
+        tickerRunning = false
+        mainHandler.removeCallbacks(progressTicker)
+        if (hideBar) {
+            binding.generationProgressContainer.visibility = View.GONE
+        }
+    }
+
+    private fun renderGenerationProgress(pct: Int, stage: String?) {
+        val clamped = pct.coerceIn(1, 100)
+        binding.loadingBar.progress = clamped
+        binding.progressPercentText.text = "$clamped%"
+        if (stage != null) {
+            binding.progressStageText.text = stage
+        }
+    }
+
+    private fun renderDownloadProgress(pct: Int, label: String) {
+        val clamped = pct.coerceIn(1, 100)
+        binding.downloadProgressContainer.visibility = View.VISIBLE
+        binding.downloadProgressBar.progress = clamped
+        binding.downloadPercentText.text = "$clamped%"
+        binding.offlineModelStatus.text = label
+    }
+
     private fun setBusy(busy: Boolean, message: String? = null) {
-        binding.loadingBar.visibility = if (busy) View.VISIBLE else View.GONE
         binding.generateButton.isEnabled = !busy
         binding.downloadModelButton.isEnabled = !busy
-        binding.btnModeSingle.isEnabled = !busy
-        binding.btnModeDialogue.isEnabled = !busy
-        binding.btnVoiceMale.isEnabled = !busy
-        binding.btnVoiceFemale.isEnabled = !busy
-        binding.btnToneHeavy.isEnabled = !busy
-        binding.btnToneNormal.isEnabled = !busy
-        binding.btnToneLight.isEnabled = !busy
         binding.sampleDialogueButton.isEnabled = !busy
         binding.autoFormatDialogueButton.isEnabled = !busy
         binding.storyPresetSpinner.isEnabled = !busy
@@ -257,126 +237,92 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadOfflineModel() {
-        val voice = selectedOfflineVoice
-        binding.downloadProgressBar.visibility = View.VISIBLE
-        binding.downloadProgressBar.progress = 0
-        setBusy(true, "Starting one-time download for ${voice.shortLabel} voice...")
+        val voice = OfflineKhmerTts.DEFAULT_VOICE
+        renderDownloadProgress(1, "កំពុងចាប់ផ្ដើមទាញយក ${voice.packLabel}...")
+        setBusy(true, "កំពុងទាញយកកញ្ចប់សំឡេង... 1%")
         executor.execute {
             try {
                 offlineTts.downloadModel(voice) { label, pct ->
                     runOnUiThread {
-                        binding.offlineModelStatus.text = label
-                        binding.downloadProgressBar.progress = pct
+                        val safePct = pct.coerceIn(1, 100)
+                        renderDownloadProgress(safePct, label)
+                        binding.resultStatus.text = "$label ($safePct%)"
                     }
                 }
                 runOnUiThread {
-                    binding.downloadProgressBar.visibility = View.GONE
+                    renderDownloadProgress(100, "ទាញយករួចរាល់ 100%!")
                     refreshOfflineModelStatus()
-                    setBusy(false, "${voice.shortLabel} offline voice ready! Tap Generate Speech Offline.")
+                    setBusy(false, "ទាញយករួចរាល់ 100%! ចុច បង្កើតរឿងនិទាន បានហើយ។")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    binding.downloadProgressBar.visibility = View.GONE
-                    binding.offlineModelStatus.text = "Download failed (${voice.shortLabel}): ${e.message}"
+                    binding.offlineModelStatus.text = "ទាញយកបរាជ័យ៖ ${e.message}"
                     binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
-                    setBusy(false, "Download failed. Check internet & retry.")
+                    setBusy(false, "ទាញយកបរាជ័យ។ សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្ដងទៀត។")
                 }
             }
         }
     }
 
-    private fun generateOfflineSpeech() {
-        val text = binding.khmerTextInput.text?.toString()?.trim().orEmpty()
-        if (text.isEmpty()) {
-            binding.resultStatus.text = "Please enter Khmer text."
-            return
-        }
-        val voice = selectedOfflineVoice
-        if (!offlineTts.isDownloaded(voice)) {
-            binding.resultStatus.text = "Tap 'Download ${voice.shortLabel} Voice' once first!"
-            binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
-            return
-        }
-        val pitch = binding.pitchSlider.value
-        val speed = binding.speedSlider.value
-        val clarity = binding.claritySlider.value
-        val mastering = binding.masterSwitch.isChecked
-        setBusy(true, "Generating ${voice.shortLabel} Khmer speech offline...")
-        executor.execute {
-            try {
-                val t0 = SystemClock.elapsedRealtime()
-                val dir = File(cacheDir, "audio").apply { mkdirs() }
-                val outFile = File(dir, "khmer_offline_${voice.id}.wav")
-                offlineTts.synthesizeToWav(
-                    text,
-                    outFile,
-                    voice = voice,
-                    pitchSemitones = pitch,
-                    speed = speed,
-                    noiseScale = clarity,
-                    masterAudio = mastering,
-                )
-                val elapsed = (SystemClock.elapsedRealtime() - t0) / 1000.0
-                runOnUiThread {
-                    handleAudioReady(
-                        outFile,
-                        String.format("Generated %s 100%% offline in %.2fs", voice.shortLabel, elapsed)
-                    )
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    setBusy(false, "Offline TTS error: ${e.message}")
-                }
-            }
-        }
-    }
-
-    private fun generateOfflineDialogue() {
+    private fun generateStory() {
         val raw = binding.khmerTextInput.text?.toString().orEmpty()
         val autoTone = binding.autoToneSwitch.isChecked
         val lines = DialogueScript.parse(
             rawScript = raw,
-            startVoice = selectedOfflineVoice,
+            startVoice = OfflineKhmerTts.STORY_MALE_VOICE,
             autoDetectTone = autoTone,
         )
         if (lines.isEmpty()) {
-            binding.resultStatus.text = "Please enter dialogue lines or tap 'គំរូឈ្លោះ/សន្ទនា'."
+            binding.resultStatus.text = "សូមបញ្ចូលសាច់រឿង ឬចុច «គំរូសាច់រឿង»។"
             return
         }
         if (!offlineTts.isDownloaded(OfflineKhmerTts.DEFAULT_VOICE)) {
-            binding.resultStatus.text = "Tap 'Download 2-Voice Pack' once first!"
+            binding.resultStatus.text = "សូមចុចទាញយកសំឡេងរឿងនិទាន (Story Pack) តែម្ដងជាមុនសិន!"
             binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
             return
         }
         val mastering = binding.masterSwitch.isChecked
         val preset = selectedStoryPreset
-        setBusy(true, "Generating ${preset.shortLabel} (1/${lines.size})...")
+        startGenerationProgress("កំពុងចាប់ផ្ដើមបង្កើត «${preset.shortLabel}»...", initialPct = 1, capPct = 3)
+        setBusy(true, "កំពុងបង្កើត «${preset.shortLabel}» (1/${lines.size})...")
         executor.execute {
             try {
                 val t0 = SystemClock.elapsedRealtime()
                 val dir = File(cacheDir, "audio").apply { mkdirs() }
-                val outFile = File(dir, "khmer_${preset.id}.wav")
+                val outFile = File(dir, "khmer_story_${preset.id}.wav")
                 offlineTts.synthesizeDialogueToWav(
                     lines = lines,
                     outputFile = outFile,
                     preset = preset,
                     masterAudio = mastering,
-                ) { cur, total, line ->
-                    runOnUiThread {
-                        binding.resultStatus.text =
-                            "Generating $cur/$total (${preset.shortLabel}): ${line.displayRole} [${line.tone.khmerLabel}]..."
-                    }
-                }
+                    onProgress = { cur, total, line ->
+                        runOnUiThread {
+                            binding.resultStatus.text =
+                                "កំពុងបង្កើត $cur/$total (${preset.shortLabel}): ${line.displayRole} [${line.tone.khmerLabel}]"
+                        }
+                    },
+                    onPercentSpan = { startPct, endPct, label ->
+                        runOnUiThread {
+                            if (startPct >= 100) {
+                                finishGenerationProgress(label)
+                            } else {
+                                updateGenerationSpan(startPct, endPct, label)
+                            }
+                        }
+                    },
+                )
                 val elapsed = (SystemClock.elapsedRealtime() - t0) / 1000.0
                 runOnUiThread {
+                    finishGenerationProgress("បង្កើតរឿងនិទានរួចរាល់ 100%!")
                     handleAudioReady(
                         outFile,
-                        String.format("Generated %s (%d lines) offline in %.2fs", preset.shortLabel, lines.size, elapsed)
+                        String.format("រួចរាល់ 100%%! «%s» (%d បន្ទាត់) • %.2fs", preset.shortLabel, lines.size, elapsed)
                     )
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    setBusy(false, "Dialogue TTS error: ${e.message}")
+                    stopGenerationProgressOnError()
+                    setBusy(false, "មានបញ្ហា៖ ${e.message}")
                 }
             }
         }
@@ -407,6 +353,7 @@ class MainActivity : AppCompatActivity() {
             binding.connectionStatus.text = "Enter a remote server URL first."
             return
         }
+        startGenerationProgress("Testing remote server...", initialPct = 1, capPct = 85)
         setBusy(true, "Testing remote server...")
         executor.execute {
             try {
@@ -434,10 +381,12 @@ class MainActivity : AppCompatActivity() {
                     }
                     binding.connectionStatus.text = "Connected v$version ($backend) • ${remoteVoiceIds.size} voices"
                     binding.connectionStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_success))
-                    setBusy(false, "Remote server connected.")
+                    finishGenerationProgress("Server connected!")
+                    setBusy(false, "Remote server connected (100%).")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
+                    stopGenerationProgressOnError()
                     binding.connectionStatus.text = "Failed: ${e.message}"
                     binding.connectionStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
                     setBusy(false, "Remote server connection failed.")
@@ -458,13 +407,14 @@ class MainActivity : AppCompatActivity() {
         val payload = JSONObject().apply {
             put("text", text)
             put("voice", voice)
-            put("pitch_semitones", binding.pitchSlider.value.toDouble())
-            put("speed", binding.speedSlider.value.toDouble())
+            put("pitch_semitones", 0.0)
+            put("speed", 0.95)
             put("inference_timesteps", 4)
             put("retry_badcase", false)
             put("output_format", "wav")
         }.toString()
 
+        startGenerationProgress("Generating via remote server ($voice)...", initialPct = 1, capPct = 92)
         setBusy(true, "Generating via remote server...")
         executor.execute {
             try {
@@ -492,10 +442,14 @@ class MainActivity : AppCompatActivity() {
                 val outFile = File(File(cacheDir, "audio").apply { mkdirs() }, "khmer_${voice}.wav")
                 outFile.writeBytes(bytes)
                 runOnUiThread {
+                    finishGenerationProgress("Server generation done (100%)!")
                     handleAudioReady(outFile, "Generated via server ($voice) in ${elapsed}s")
                 }
             } catch (e: Exception) {
-                runOnUiThread { setBusy(false, "Server error: ${e.message}") }
+                runOnUiThread {
+                    stopGenerationProgressOnError()
+                    setBusy(false, "Server error: ${e.message}")
+                }
             }
         }
     }
@@ -511,6 +465,7 @@ class MainActivity : AppCompatActivity() {
         val refText = binding.refTranscriptInput.text?.toString()?.trim().orEmpty()
         val key = apiKey()
 
+        startGenerationProgress("Uploading & cloning via server...", initialPct = 1, capPct = 92)
         setBusy(true, "Uploading reference & cloning via server...")
         executor.execute {
             try {
@@ -538,8 +493,8 @@ class MainActivity : AppCompatActivity() {
                     }
                     writeField("text", text)
                     writeField("ref_text", refText)
-                    writeField("pitch_semitones", binding.pitchSlider.value.toString())
-                    writeField("speed", binding.speedSlider.value.toString())
+                    writeField("pitch_semitones", "0.0")
+                    writeField("speed", "0.95")
                     writeField("inference_timesteps", "4")
                     writeField("retry_badcase", "false")
                     writeField("output_format", "wav")
@@ -567,9 +522,15 @@ class MainActivity : AppCompatActivity() {
 
                 val outFile = File(File(cacheDir, "audio").apply { mkdirs() }, "khmer_cloned.wav")
                 outFile.writeBytes(audioBytes)
-                runOnUiThread { handleAudioReady(outFile, "Cloned via server in ${elapsed}s") }
+                runOnUiThread {
+                    finishGenerationProgress("Voice cloning done (100%)!")
+                    handleAudioReady(outFile, "Cloned via server in ${elapsed}s")
+                }
             } catch (e: Exception) {
-                runOnUiThread { setBusy(false, "Clone error: ${e.message}") }
+                runOnUiThread {
+                    stopGenerationProgressOnError()
+                    setBusy(false, "Clone error: ${e.message}")
+                }
             }
         }
     }
@@ -618,7 +579,7 @@ class MainActivity : AppCompatActivity() {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(shareIntent, "Share Khmer Voice Audio"))
+        startActivity(Intent.createChooser(shareIntent, "ចែករំលែកសំឡេងរឿងនិទាន"))
     }
 
     private fun resolveDisplayName(uri: Uri): String? {
@@ -634,6 +595,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        stopGenerationProgressOnError()
         releasePlayer()
         offlineTts.close()
         executor.shutdownNow()
