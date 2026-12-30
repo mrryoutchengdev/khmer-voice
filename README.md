@@ -148,7 +148,8 @@ Endpoints: `GET /health`, `GET /voices`, `POST /speak`, `POST /clone`, `POST /vo
 
 Download the latest ready-to-install **`khmer-voice.apk`** directly from [GitHub Releases](https://github.com/mrryoutchengdev/khmer-voice/releases/latest).
 
-- **On-Device Offline (Default — No Colab, No Server!):** Tap **Download Offline Model** once to save the lightweight Khmer VITS ONNX model (`sengtha/khmer-tts-female-v2`, trained on the DDD-Cambodia corpus, **CC-BY-SA-4.0**) onto your phone. After that, generate Khmer speech **100% offline** directly on your phone CPU with tone/pitch/speed presets, built-in playback, and Share/Save!
+- **On-Device Offline (Default — No Colab, No Server!):** Tap **Download Offline Model** once to save the lightweight Khmer VITS ONNX model (`mrryoutchengdev/khmer-voice-tts-small`, with automatic fallback to `sengtha/khmer-tts-female-v2`, trained on the DDD-Cambodia corpus, **CC-BY-SA-4.0**) onto your phone. After that, generate Khmer speech **100% offline** directly on your phone CPU with tone/pitch/speed presets, built-in playback, and Share/Save!
+- **One-Click Model Mirror (GitHub Actions):** Add a Hugging Face Write token as a repo secret named `HF_TOKEN`, then run **Actions → Mirror ONNX Model to Hugging Face** (`mirror_hf_model.yml`) or run `python scripts/repackage_onnx_model.py --upload`.
 - **Optional Remote Voice Cloning:** Expand **Optional: Remote Server / Voice Cloning (VoxCPM2)** inside the app only if you want 2B VoxCPM2 custom voice cloning via a GPU PC (`khmer-voice api`) or Google Colab tunnel.
 
 ---

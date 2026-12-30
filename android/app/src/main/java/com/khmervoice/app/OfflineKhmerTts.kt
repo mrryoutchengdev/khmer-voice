@@ -23,15 +23,19 @@ import kotlin.math.roundToInt
 class OfflineKhmerTts(filesDir: File) {
 
     companion object {
-        const val MODEL_URL =
+        const val PRIMARY_MODEL_URL =
+            "https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/model.onnx"
+        const val PRIMARY_META_URL =
+            "https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/tts_meta.json"
+        const val FALLBACK_MODEL_URL =
             "https://huggingface.co/sengtha/khmer-tts-female-v2/resolve/main/khmer_tts_v3.onnx"
-        const val META_URL =
+        const val FALLBACK_META_URL =
             "https://huggingface.co/sengtha/khmer-tts-female-v2/resolve/main/tts_meta.json"
         const val DEFAULT_SAMPLE_RATE = 22_050
     }
 
     private val modelDir = File(filesDir, "models/khmer_tts_v2")
-    private val modelFile = File(modelDir, "khmer_tts_v3.onnx")
+    private val modelFile = File(modelDir, "model.onnx")
     private val metaFile = File(modelDir, "tts_meta.json")
 
     private var ortEnv: OrtEnvironment? = null
@@ -50,23 +54,40 @@ class OfflineKhmerTts(filesDir: File) {
 
     fun downloadModel(onProgress: (label: String, percent: Int) -> Unit) {
         modelDir.mkdirs()
-        onProgress("Downloading vocabulary (tts_meta.json)...", 2)
-        downloadFile(META_URL, File(modelDir, "tts_meta.json.tmp"), metaFile) { _, _ -> }
+        val sources = listOf(
+            Pair(PRIMARY_META_URL, PRIMARY_MODEL_URL) to "khmer-voice-tts-small",
+            Pair(FALLBACK_META_URL, FALLBACK_MODEL_URL) to "sengtha/khmer-tts-female-v2",
+        )
+        var lastError: Exception? = null
+        for ((urls, labelName) in sources) {
+            try {
+                onProgress("Downloading vocabulary ($labelName)...", 2)
+                downloadFile(urls.first, File(modelDir, "tts_meta.json.tmp"), metaFile) { _, _ -> }
 
-        onProgress("Downloading Khmer ONNX model...", 5)
-        downloadFile(MODEL_URL, File(modelDir, "khmer_tts_v3.onnx.tmp"), modelFile) { read, total ->
-            val pct = if (total > 0L) ((read * 95L) / total).toInt().coerceIn(5, 99) else 50
-            val mbRead = read / (1024.0 * 1024.0)
-            if (total > 0L) {
-                val mbTotal = total / (1024.0 * 1024.0)
-                onProgress(String.format("Downloading model: %.1f / %.1f MB", mbRead, mbTotal), pct)
-            } else {
-                onProgress(String.format("Downloading model: %.1f MB", mbRead), pct)
+                onProgress("Downloading Khmer ONNX model ($labelName)...", 5)
+                downloadFile(urls.second, File(modelDir, "model.onnx.tmp"), modelFile) { read, total ->
+                    val pct = if (total > 0L) ((read * 95L) / total).toInt().coerceIn(5, 99) else 50
+                    val mbRead = read / (1024.0 * 1024.0)
+                    if (total > 0L) {
+                        val mbTotal = total / (1024.0 * 1024.0)
+                        onProgress(
+                            String.format("Downloading %s: %.1f / %.1f MB", labelName, mbRead, mbTotal),
+                            pct,
+                        )
+                    } else {
+                        onProgress(String.format("Downloading %s: %.1f MB", labelName, mbRead), pct)
+                    }
+                }
+                close()
+                ensureLoaded()
+                onProgress("Offline model ready ($labelName)!", 100)
+                return
+            } catch (e: Exception) {
+                lastError = e
+                onProgress("Primary source unavailable, trying fallback...", 5)
             }
         }
-        close()
-        ensureLoaded()
-        onProgress("Offline model ready!", 100)
+        throw lastError ?: IllegalStateException("Failed to download offline Khmer TTS model.")
     }
 
     @Synchronized

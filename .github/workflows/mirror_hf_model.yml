@@ -1,0 +1,62 @@
+name: Mirror ONNX Model to Hugging Face
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_repo:
+        description: "Target Hugging Face model repo ID"
+        required: true
+        default: "mrryoutchengdev/khmer-voice-tts-small"
+      model_title:
+        description: "Model Card title"
+        required: false
+        default: "Khmer Voice TTS Small (ONNX)"
+      model_filename:
+        description: "ONNX filename in the target repo"
+        required: false
+        default: "model.onnx"
+      private:
+        description: "Create target repo as private"
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  mirror-model:
+    name: Repackage & upload to Hugging Face
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install huggingface_hub
+        run: python -m pip install --upgrade pip huggingface_hub
+
+      - name: Check HF_TOKEN secret
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "::error::Missing HF_TOKEN secret. Add a Hugging Face Write token under Settings > Secrets and variables > Actions > New repository secret (name: HF_TOKEN)."
+            exit 1
+          fi
+
+      - name: Repackage and upload ONNX model (CC-BY-SA-4.0)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          EXTRA_ARGS=""
+          if [ "${{ inputs.private }}" = "true" ]; then
+            EXTRA_ARGS="--private"
+          fi
+          python scripts/repackage_onnx_model.py \
+            --target-repo "${{ inputs.target_repo }}" \
+            --model-title "${{ inputs.model_title }}" \
+            --model-filename "${{ inputs.model_filename }}" \
+            --upload \
+            $EXTRA_ARGS

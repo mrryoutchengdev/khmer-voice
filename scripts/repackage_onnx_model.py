@@ -98,12 +98,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--target-repo",
-        required=True,
-        help="Target Hugging Face repo ID, e.g. mrryoutchengdev/khmer-voice-tts-small",
+        default="mrryoutchengdev/khmer-voice-tts-small",
+        help="Target Hugging Face repo ID (default: mrryoutchengdev/khmer-voice-tts-small).",
     )
     parser.add_argument(
         "--model-title",
-        default="",
+        default="Khmer Voice TTS Small (ONNX)",
         help="Human-friendly title for the README model card.",
     )
     parser.add_argument(
