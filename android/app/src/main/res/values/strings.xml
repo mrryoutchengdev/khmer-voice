@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">កម្មវិធីនិទានរឿង</string>
-    <string name="app_subtitle">និទានរឿងខ្មែរច្រើនតួអង្គ • 100% Offline</string>
+    <string name="app_subtitle">សំឡេងតួអង្គប្រុស-ស្រី • 100% Offline</string>
     <string name="download_model_btn">ទាញយកសំឡេងរឿងនិទាន (Story Pack ~115 MB)</string>
-    <string name="generate_dialogue_btn">បង្កើតរឿងនិទាន (Generate Story)</string>
+    <string name="generate_dialogue_btn">បង្កើតសំឡេងរឿង (Generate Story)</string>
     <string name="generate_remote_btn">Generate via Server</string>
     <string name="server_hint">https://xxxx.trycloudflare.com or http://192.168.1.10:8000</string>
     <string name="api_key_hint">API Key (optional)</string>
@@ -13,12 +13,14 @@
     <string name="play_btn">Play</string>
     <string name="pause_btn">Pause</string>
     <string name="share_btn">Share / Save</string>
+    <string name="cast_pair_label">ជ្រើសសំឡេងតួអង្គ (ប្រុស + ស្រី)</string>
+    <string name="preview_voice_btn">▶ ស្តាប់</string>
     <string name="master_switch_label">Audiobook Mastering (សំឡេងកក់ក្តៅ &amp; ច្បាស់)</string>
-    <string name="story_input_label">សាច់រឿង (Story Script)</string>
-    <string name="dialogue_hint">តួអង្គ៖ អ្នកនិទាន, អ្នកនិទានស្រី, ព្រះអង្គម្ចាស់/តួឯកប្រុស/សង្សារប្រុស, ព្រះនាង/តួឯកស្រី/សង្សារស្រី, តួរង, តួកាច/យក្ស, លោកតា/ព្រះរាជា, លោកយាយ, ក្មេង — tag [កក់ក្តៅ/ស្រទន់/កម្សត់/ធ្ងន់/តឹង/ខឹង/ស្រាល]។ ដាក់បន្ទាត់ទទេ = ប្តូរឈុត • ដាក់ ... = ផ្អាករំភើប!</string>
+    <string name="story_input_label">សាច់រឿង (ប្រុស / ស្រី)</string>
+    <string name="dialogue_hint">សរសេរងាយៗ៖ «ប្រុស: អត្ថបទ» និង «ស្រី: អត្ថបទ» (អាចដាក់ tag [កក់ក្តៅ/ស្រទន់/កម្សត់/ធ្ងន់/តឹង/ខឹង/ស្រាល] ឬទុកទទេឲ្យវាចាប់អូតូ!) • ដាក់ ... = ផ្អាក • បន្ទាត់ទទេ = ប្តូរឈុត</string>
     <string name="story_preset_label">ប្រភេទរឿង (និទានខ្មែរ / ស្នេហា-សង្សារ / ផតខាស / ឈ្លោះ / ខ្មោច / ព័ត៌មាន / កុមារ)</string>
-    <string name="dialogue_sample_btn">គំរូសាច់រឿង</string>
+    <string name="dialogue_sample_btn">គំរូប្រុស-ស្រី</string>
     <string name="dialogue_auto_btn">អូតូរៀបតួអង្គ</string>
     <string name="dialogue_auto_tone_label">អូតូរកអារម្មណ៍ (កក់ក្តៅ/ស្រទន់/កម្សត់/ធ្ងន់/តឹង/ខឹង)</string>
-    <string name="offline_credit">Story Voice Pack (6 distinct voices, 100% offline): mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD, 22.05 kHz, CC-BY-SA-4.0).</string>
+    <string name="offline_credit">Voice Pack (Male + Female + Elder + Narrator, 100% offline): mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD, 22.05 kHz, CC-BY-SA-4.0).</string>
 </resources>

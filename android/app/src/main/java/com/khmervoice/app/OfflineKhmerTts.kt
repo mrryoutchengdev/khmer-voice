@@ -206,12 +206,34 @@ class OfflineKhmerTts(private val filesDir: File) {
             FEMALE_VOICE,
         )
 
+        val MALE_OPTIONS: List<OfflineVoice> = listOf(
+            NARRATOR_VOICE.copy(displayName = "ប្រុស ១ — កក់ក្តៅ (អ្នកនិទាន)"),
+            STORY_MALE_VOICE.copy(displayName = "ប្រុស ២ — តួឯក / ព្រះអង្គម្ចាស់"),
+            ELDER_MALE_VOICE.copy(displayName = "ប្រុស ៣ — តួចាស់ / លោកតា"),
+            VILLAIN_VOICE.copy(displayName = "ប្រុស ៤ — ធ្ងន់ / តួកាច"),
+        )
+
+        val FEMALE_OPTIONS: List<OfflineVoice> = listOf(
+            FEMALE_VOICE.copy(displayName = "ស្រី ១ — ស្រទន់ (តួឯកស្រី)"),
+            NARRATOR_FEMALE_VOICE.copy(displayName = "ស្រី ២ — កក់ក្តៅ (អ្នកនិទានស្រី)"),
+            ELDER_FEMALE_VOICE.copy(displayName = "ស្រី ៣ — តួចាស់ / លោកយាយ"),
+        )
+
         val DEFAULT_VOICE: OfflineVoice = MALE_VOICE
 
         fun voiceById(id: String?): OfflineVoice = when (id) {
             "female_main", "multi_f2", "multi_f1", "female" -> FEMALE_VOICE
             else -> MALE_VOICE
         }
+
+        fun maleOptionById(id: String?): OfflineVoice =
+            MALE_OPTIONS.firstOrNull { it.id == id } ?: MALE_OPTIONS.first()
+
+        fun femaleOptionById(id: String?): OfflineVoice =
+            FEMALE_OPTIONS.firstOrNull { it.id == id } ?: FEMALE_OPTIONS.first()
+
+        const val PREVIEW_MALE_TEXT = "សួស្តី! នេះគឺជាសំឡេងតួអង្គប្រុស សម្រាប់និទានរឿងខ្មែរ។"
+        const val PREVIEW_FEMALE_TEXT = "សួស្តីចា៎! នេះគឺជាសំឡេងតួអង្គស្រី សម្រាប់និទានរឿងខ្មែរ។"
 
         private val SENTENCE_SPLIT_REGEX = Regex("""(?<=[។៕?!…])\s*""")
         private const val SCENE_BREAK_PAUSE_SEC = 0.82f
@@ -836,7 +858,7 @@ class OfflineKhmerTts(private val filesDir: File) {
                     connectTimeout = 30_000
                     readTimeout = 120_000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.13.0")
+                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.14.0")
                 }
                 val code = c.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {

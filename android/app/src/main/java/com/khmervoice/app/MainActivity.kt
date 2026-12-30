@@ -42,6 +42,8 @@ class MainActivity : AppCompatActivity() {
 
     private var remoteVoiceIds = mutableListOf("male_deep", "female_light")
     private var selectedStoryPreset: StoryPreset = StoryPreset.STORYTELLING
+    private var selectedMaleVoice: OfflineVoice = OfflineKhmerTts.MALE_OPTIONS.first()
+    private var selectedFemaleVoice: OfflineVoice = OfflineKhmerTts.FEMALE_OPTIONS.first()
     private var selectedRefUri: Uri? = null
     private var lastAudioFile: File? = null
     private var mediaPlayer: MediaPlayer? = null
@@ -93,23 +95,30 @@ class MainActivity : AppCompatActivity() {
         selectedStoryPreset = StoryPreset.fromId(
             prefs.getString("story_preset_id", StoryPreset.STORYTELLING.id)
         )
+        selectedMaleVoice = OfflineKhmerTts.maleOptionById(
+            prefs.getString("selected_male_voice_id", OfflineKhmerTts.MALE_OPTIONS.first().id)
+        )
+        selectedFemaleVoice = OfflineKhmerTts.femaleOptionById(
+            prefs.getString("selected_female_voice_id", OfflineKhmerTts.FEMALE_OPTIONS.first().id)
+        )
 
         binding.serverUrlInput.setText(prefs.getString("server_url", ""))
         binding.apiKeyInput.setText(prefs.getString("api_key", ""))
         setupRemoteVoiceAdapter(remoteVoiceIds)
+        setupVoicePairPickers()
         setupStoryPresetSpinner()
-        binding.khmerTextInput.setText(selectedStoryPreset.sampleScript)
+        binding.khmerTextInput.setText(defaultMaleFemaleSample())
         setupCustomModelControls()
         refreshOfflineModelStatus()
 
         binding.downloadModelButton.setOnClickListener { downloadOfflineModel() }
         binding.sampleDialogueButton.setOnClickListener {
-            binding.khmerTextInput.setText(selectedStoryPreset.sampleScript)
-            binding.resultStatus.text = "បានដាក់គំរូ «${selectedStoryPreset.shortLabel}» រួច! ចុច បង្កើតរឿងនិទាន។"
+            binding.khmerTextInput.setText(defaultMaleFemaleSample())
+            binding.resultStatus.text = "បានដាក់គំរូប្រុស-ស្រីរួច! ចុច បង្កើតសំឡេងរឿង។"
         }
         binding.autoFormatDialogueButton.setOnClickListener {
             val raw = binding.khmerTextInput.text?.toString().orEmpty()
-            val formatted = DialogueScript.formatAutoScript(raw, startVoice = OfflineKhmerTts.STORY_MALE_VOICE)
+            val formatted = DialogueScript.formatAutoScript(raw, startVoice = selectedMaleVoice)
             if (formatted.isEmpty()) {
                 binding.resultStatus.text = "សូមបញ្ចូលអត្ថបទរឿងជាភាសាខ្មែរជាមុនសិន។"
             } else {
@@ -137,6 +146,88 @@ class MainActivity : AppCompatActivity() {
         binding.cloneButton.setOnClickListener { cloneViaRemote() }
     }
 
+    private fun defaultMaleFemaleSample(): String =
+        "ប្រុស [កក់ក្តៅ]: កាលពីព្រេងនាយ នៅភូមិដ៏ស្ងប់ស្ងាត់មួយ មានគូស្នេហ៍មួយគូ...\n" +
+        "ស្រី [ស្រទន់]: បងហា៎ តើថ្ងៃនេះបងមានរឿងអ្វីចង់និទានឲ្យអូនស្តាប់?\n\n" +
+        "ប្រុស [ធម្មជាតិ]: ថ្ងៃនេះបងចង់និទានរឿងអំពីភាពស្មោះត្រង់ និងក្តីស្រឡាញ់។\n" +
+        "ស្រី [ស្រាល]: ពីរោះណាស់បង! អូនត្រៀមស្តាប់ហើយ។"
+
+    private fun setupVoicePairPickers() {
+        val maleOpts = OfflineKhmerTts.MALE_OPTIONS
+        val femaleOpts = OfflineKhmerTts.FEMALE_OPTIONS
+
+        binding.maleVoiceSpinner.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, maleOpts.map { it.displayName }
+        )
+        binding.maleVoiceSpinner.setSelection(
+            maleOpts.indexOfFirst { it.id == selectedMaleVoice.id }.coerceAtLeast(0), false
+        )
+        binding.maleVoiceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                selectedMaleVoice = maleOpts[position]
+                prefs.edit().putString("selected_male_voice_id", selectedMaleVoice.id).apply()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+
+        binding.femaleVoiceSpinner.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, femaleOpts.map { it.displayName }
+        )
+        binding.femaleVoiceSpinner.setSelection(
+            femaleOpts.indexOfFirst { it.id == selectedFemaleVoice.id }.coerceAtLeast(0), false
+        )
+        binding.femaleVoiceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                selectedFemaleVoice = femaleOpts[position]
+                prefs.edit().putString("selected_female_voice_id", selectedFemaleVoice.id).apply()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+
+        binding.previewMaleButton.setOnClickListener {
+            previewVoice(selectedMaleVoice, OfflineKhmerTts.PREVIEW_MALE_TEXT, "ប្រុស")
+        }
+        binding.previewFemaleButton.setOnClickListener {
+            previewVoice(selectedFemaleVoice, OfflineKhmerTts.PREVIEW_FEMALE_TEXT, "ស្រី")
+        }
+    }
+
+    private fun previewVoice(voice: OfflineVoice, sampleText: String, label: String) {
+        if (!offlineTts.isActiveEngineReady()) {
+            binding.resultStatus.text = "សូមចុចទាញយកសំឡេងរឿងនិទាន (Story Pack) តែម្ដងជាមុនសិន!"
+            binding.offlineModelStatus.setTextColor(ContextCompat.getColor(this, R.color.kv_error))
+            return
+        }
+        val mastering = binding.masterSwitch.isChecked
+        startGenerationProgress("កំពុងស្តាប់សាកល្បងសំឡេង «$label»...", initialPct = 1, capPct = 88)
+        setBusy(true, "កំពុងបង្កើតសំឡេងសាកល្បង «$label»...")
+        executor.execute {
+            try {
+                val outFile = File(File(cacheDir, "audio").apply { mkdirs() }, "preview_${voice.id}.wav")
+                offlineTts.synthesizeToWav(
+                    text = sampleText,
+                    outputFile = outFile,
+                    voice = voice,
+                    pitchSemitones = voice.basePitchOffset,
+                    speed = voice.baseSpeedScale,
+                    noiseScale = voice.baseNoiseScale,
+                    masterAudio = mastering,
+                )
+                runOnUiThread {
+                    finishGenerationProgress("សំឡេងសាកល្បង «$label» រួចរាល់ 100%!")
+                    handleAudioReady(outFile, "កំពុងចាក់សំឡេងសាកល្បង៖ ${voice.displayName}")
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    stopGenerationProgressOnError()
+                    setBusy(false, "មានបញ្ហា៖ ${e.message}")
+                }
+            }
+        }
+    }
+
     private fun setupStoryPresetSpinner() {
         val presets = StoryPreset.entries
         val labels = presets.map { it.displayName }
@@ -150,7 +241,7 @@ class MainActivity : AppCompatActivity() {
                 val chosen = presets[position]
                 selectedStoryPreset = chosen
                 prefs.edit().putString("story_preset_id", chosen.id).apply()
-                binding.resultStatus.text = "ប្រភេទរឿង៖ ${chosen.shortLabel} (ចុច គំរូសាច់រឿង ដើម្បីមើលគំរូ)"
+                binding.resultStatus.text = "ប្រភេទរឿង៖ ${chosen.shortLabel} (ចុច គំរូប្រុស-ស្រី ដើម្បីមើលគំរូ)"
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
@@ -340,6 +431,10 @@ class MainActivity : AppCompatActivity() {
     private fun setBusy(busy: Boolean, message: String? = null) {
         binding.generateButton.isEnabled = !busy
         binding.downloadModelButton.isEnabled = !busy
+        binding.maleVoiceSpinner.isEnabled = !busy
+        binding.femaleVoiceSpinner.isEnabled = !busy
+        binding.previewMaleButton.isEnabled = !busy
+        binding.previewFemaleButton.isEnabled = !busy
         binding.sampleDialogueButton.isEnabled = !busy
         binding.autoFormatDialogueButton.isEnabled = !busy
         binding.storyPresetSpinner.isEnabled = !busy
@@ -373,7 +468,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     renderDownloadProgress(100, "ទាញយករួចរាល់ 100%!")
                     refreshOfflineModelStatus()
-                    setBusy(false, "ទាញយករួចរាល់ 100%! ចុច បង្កើតរឿងនិទាន បានហើយ។")
+                    setBusy(false, "ទាញយករួចរាល់ 100%! ចុច ▶ ស្តាប់ ឬ បង្កើតសំឡេងរឿង បានហើយ។")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -388,13 +483,18 @@ class MainActivity : AppCompatActivity() {
     private fun generateStory() {
         val raw = binding.khmerTextInput.text?.toString().orEmpty()
         val autoTone = binding.autoToneSwitch.isChecked
-        val lines = DialogueScript.parse(
+        val parsed = DialogueScript.parse(
             rawScript = raw,
-            startVoice = OfflineKhmerTts.STORY_MALE_VOICE,
+            startVoice = selectedMaleVoice,
             autoDetectTone = autoTone,
         )
+        // Simple 1-set mapping: every Male line uses selectedMaleVoice, every Female line uses selectedFemaleVoice.
+        val lines = parsed.map { line ->
+            val mappedVoice = if (line.voice.isMale) selectedMaleVoice else selectedFemaleVoice
+            line.copy(voice = mappedVoice)
+        }
         if (lines.isEmpty()) {
-            binding.resultStatus.text = "សូមបញ្ចូលសាច់រឿង ឬចុច «គំរូសាច់រឿង»។"
+            binding.resultStatus.text = "សូមបញ្ចូលសាច់រឿង ឬចុច «គំរូប្រុស-ស្រី»។"
             return
         }
         if (!offlineTts.isActiveEngineReady()) {
