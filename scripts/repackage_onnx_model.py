@@ -12,7 +12,9 @@ Usage (requires ``pip install huggingface_hub`` and ``HF_TOKEN`` or ``hf auth lo
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -155,9 +157,28 @@ def main() -> None:
                 print(f"Skipping optional {fname}: {exc}")
                 continue
             raise
-        dest_name = model_filename if fname == "khmer_tts_v3.onnx" else fname
+        if fname == "khmer_tts_v3.onnx":
+            dest_name = model_filename
+        elif fname == "config.json":
+            dest_name = "coqui_config.json"
+        else:
+            dest_name = fname
         dest_path = out_dir / dest_name
-        shutil.copy2(cached, dest_path)
+        if fname == "config.json":
+            raw_text = cached.read_text(encoding="utf-8", errors="replace")
+            try:
+                parsed = json.loads(raw_text)
+                dest_path.write_text(json.dumps(parsed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            except json.JSONDecodeError:
+                # Strip simple trailing commas before } or ] and retry strict JSON
+                cleaned = re.sub(r",\s*([}\]])", r"\1", raw_text)
+                try:
+                    parsed = json.loads(cleaned)
+                    dest_path.write_text(json.dumps(parsed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                except json.JSONDecodeError:
+                    dest_path.write_text(raw_text, encoding="utf-8")
+        else:
+            shutil.copy2(cached, dest_path)
         size_mb = dest_path.stat().st_size / (1024.0 * 1024.0)
         print(f"  Staged {dest_name} ({size_mb:.2f} MB)")
 
@@ -182,6 +203,16 @@ def main() -> None:
             folder_path=str(out_dir),
             commit_message=f"Repackage {SOURCE_REPO} ONNX model for khmer-voice (CC-BY-SA-4.0)",
         )
+        try:
+            api.delete_file(
+                path_in_repo="config.json",
+                repo_id=target_repo,
+                repo_type="model",
+                commit_message="Remove non-Transformers config.json (renamed to coqui_config.json)",
+            )
+            print("  Removed stale config.json to clear HF Configuration Parsing Warning.")
+        except Exception:
+            pass
         print("Upload complete!")
 
     print("\nAndroid OfflineKhmerTts.kt URLs:")
