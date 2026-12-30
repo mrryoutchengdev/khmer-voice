@@ -25,6 +25,7 @@ jobs:
   mirror-model:
     name: Repackage & upload to Hugging Face
     runs-on: ubuntu-latest
+    environment: HF_TOKEN
 
     steps:
       - uses: actions/checkout@v4
