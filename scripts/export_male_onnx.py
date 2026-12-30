@@ -283,7 +283,6 @@ def export_model(
     if hasattr(model, "noise_scale_duration") and deterministic_duration:
         model.noise_scale_duration = 0.0
 
-    # Verify tokenizer blank behavior matches our encode_with_meta logic
     sample_tok_ids = tokenizer(TEST_SENTENCES[1], return_tensors="pt")["input_ids"][0].tolist()
     vocab_list, blank_sym, blank_id, unk_id = build_vocab_list(tokenizer)
     add_blank = bool(getattr(tokenizer, "add_blank", True))
@@ -291,6 +290,40 @@ def export_model(
         # Infer blank interleaving by checking whether every even slot is pad_id.
         evens = sample_tok_ids[0::2]
         add_blank = all(tid == blank_id for tid in evens)
+
+    num_emb = int(model.text_encoder.embed_tokens.num_embeddings)
+    max_tok_id = max(sample_tok_ids) if sample_tok_ids else -1
+    min_tok_id = min(sample_tok_ids) if sample_tok_ids else -1
+    emit_annotation(
+        "notice",
+        "vocab_and_emb_debug",
+        (
+            f"num_emb={num_emb} cfg_vocab={getattr(model.config, 'vocab_size', None)} "
+            f"tok_vocab_len={len(vocab_list)} pad={tokenizer.pad_token!r}({tokenizer.pad_token_id}) "
+            f"unk={tokenizer.unk_token!r}({tokenizer.unk_token_id}) "
+            f"add_blank={add_blank} hf_tok_minmax=({min_tok_id},{max_tok_id}) "
+            f"hf_first12={sample_tok_ids[:12]}"
+        ),
+    )
+    if info_summary.get("readme_excerpt"):
+        emit_annotation(
+            "notice",
+            "readme_excerpt",
+            info_summary["readme_excerpt"][:500],
+        )
+
+    # Check whether unknown/special token IDs exceed the model embedding table.
+    raw_vocab = tokenizer.get_vocab()
+    out_of_range = {k: v for k, v in raw_vocab.items() if v >= num_emb or v < 0}
+    if out_of_range:
+        emit_annotation("warning", "vocab_overflow", f"Tokens outside [0,{num_emb}): {out_of_range}")
+    vocab_list = vocab_list[:num_emb]
+    if blank_id >= num_emb or blank_id < 0:
+        blank_id = 0
+        blank_sym = vocab_list[0] if vocab_list else ""
+    if unk_id is not None and (unk_id >= num_emb or unk_id < 0):
+        print(f"Warning: unk_id={unk_id} >= num_emb={num_emb}; dropping unknown tokens instead.", flush=True)
+        unk_id = None
 
     sample_rate = int(getattr(model.config, "sampling_rate", 16000))
     meta: dict[str, Any] = {
@@ -306,15 +339,17 @@ def export_model(
         "do_lower_case": bool(getattr(tokenizer, "do_lower_case", False)),
         "is_uroman": bool(getattr(tokenizer, "is_uroman", False)),
         "license": info_summary.get("license", "unknown"),
+        "num_embeddings": num_emb,
         "vocab": vocab_list,
     }
 
     meta_path = out_dir / meta_filename
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    # Sanity check encode_with_meta against HF tokenizer
+    # Sanity check encode_with_meta against HF tokenizer (clamped)
     meta_ids = encode_with_meta(TEST_SENTENCES[1], meta)
-    tok_match = meta_ids == sample_tok_ids
+    clamped_hf_ids = [tid for tid in sample_tok_ids if 0 <= tid < num_emb]
+    tok_match = meta_ids == clamped_hf_ids
     print(
         f"Tokenizer check: len(hf)={len(sample_tok_ids)}, len(meta)={len(meta_ids)}, exact_match={tok_match}",
         flush=True,
