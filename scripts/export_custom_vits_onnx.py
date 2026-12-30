@@ -18,7 +18,6 @@ import argparse
 import inspect
 import json
 import os
-import sys
 import wave
 from pathlib import Path
 from typing import Any
