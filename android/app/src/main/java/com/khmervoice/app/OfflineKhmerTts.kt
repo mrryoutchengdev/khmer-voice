@@ -34,17 +34,24 @@ data class OfflineVoice(
     val fallbackMetaUrl: String? = null,
     val fallbackLabel: String? = null,
     val speakerId: Long? = null,
+    val isMale: Boolean = true,
+    val basePitchOffset: Float = 0.0f,
+    val baseSpeedScale: Float = 1.00f,
+    val baseNoiseScale: Float = 0.50f,
     val useKhmerNormalizer: Boolean = false,
     val approxSizeLabel: String,
     val creditText: String,
 )
 
 /**
- * 100% offline, on-device multi-voice Khmer Text-to-Speech engine powered by ONNX Runtime.
+ * 100% offline, on-device multi-character Khmer Text-to-Speech engine powered by ONNX Runtime.
  *
- * Default pack: **2-Voice Khmer VITS (`khmer_multi_v1.onnx`, 22,050 Hz, CC-BY-SA-4.0)**
- * featuring 1 Male (`m-adt2-0002`, 9.6h) and 1 Female (`f-adt2-0002`, 8.5h) exported from
- * `Lykheang/khmer_vits_tts_v1` (Khmer ASR Cultural Dataset by Digital Divide Data).
+ * Uses **`khmer_multi_v1.onnx` (22,050 Hz, CC-BY-SA-4.0)** exported from
+ * `Lykheang/khmer_vits_tts_v1` (36.6 h Khmer ASR Cultural Dataset by Digital Divide Data).
+ * - Single mode stays super simple: 1 Male + 1 Female.
+ * - Story / Dialogue mode unlocks all 6 distinct real speakers + character archetypes
+ *   (Narrator, Lead Male/Female, Supporting Male/Female, Villain, Elder, Boy/Girl)
+ *   from the exact same downloaded ONNX file!
  */
 class OfflineKhmerTts(private val filesDir: File) {
 
@@ -52,7 +59,7 @@ class OfflineKhmerTts(private val filesDir: File) {
         const val DEFAULT_SAMPLE_RATE = 22_050
 
         private const val MULTI_PACK_ID = "multi_v1"
-        private const val MULTI_PACK_LABEL = "2-Voice Pack (22.05 kHz)"
+        private const val MULTI_PACK_LABEL = "Story Voice Pack (22.05 kHz)"
         private const val MULTI_DIR = "khmer_multi_v1"
         private const val MULTI_MODEL_FILE = "khmer_multi_v1.onnx"
         private const val MULTI_META_FILE = "khmer_multi_v1_meta.json"
@@ -61,13 +68,17 @@ class OfflineKhmerTts(private val filesDir: File) {
         private const val MULTI_META_URL =
             "https://huggingface.co/mrryoutchengdev/khmer-voice-tts-small/resolve/main/khmer_multi_v1_meta.json"
         private const val MULTI_CREDIT =
-            "2-Voice Pack (1 Male + 1 Female): mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD Khmer ASR Cultural Dataset, 22.05 kHz, CC-BY-SA-4.0)."
+            "Story Voice Pack (6 distinct voices, 0 extra download): mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD, 22.05 kHz, CC-BY-SA-4.0)."
 
         private fun multiVoice(
             id: String,
             displayName: String,
             shortLabel: String,
             speakerId: Long,
+            isMale: Boolean,
+            basePitchOffset: Float = 0.0f,
+            baseSpeedScale: Float = 1.00f,
+            baseNoiseScale: Float = 0.50f,
         ) = OfflineVoice(
             id = id,
             packId = MULTI_PACK_ID,
@@ -79,15 +90,66 @@ class OfflineKhmerTts(private val filesDir: File) {
             metaFileName = MULTI_META_FILE,
             primaryModelUrl = MULTI_MODEL_URL,
             primaryMetaUrl = MULTI_META_URL,
-            primaryLabel = "2-Voice Pack",
+            primaryLabel = "Story Voice Pack",
             speakerId = speakerId,
+            isMale = isMale,
+            basePitchOffset = basePitchOffset,
+            baseSpeedScale = baseSpeedScale,
+            baseNoiseScale = baseNoiseScale,
             useKhmerNormalizer = true,
             approxSizeLabel = "~115 MB",
             creditText = MULTI_CREDIT,
         )
 
-        val MALE_VOICE = multiVoice("male_main", "ប្រុស (Male)", "ប្រុស (Male)", 9L)
-        val FEMALE_VOICE = multiVoice("female_main", "ស្រី (Female)", "ស្រី (Female)", 3L)
+        // Core 2 characters for simple Single mode
+        val MALE_VOICE = multiVoice("male_main", "ប្រុស (Male)", "តួឯកប្រុស", 9L, isMale = true)
+        val FEMALE_VOICE = multiVoice("female_main", "ស្រី (Female)", "តួឯកស្រី", 3L, isMale = false)
+
+        // Full Story Cast (all share the exact same khmer_multi_v1.onnx download!)
+        val NARRATOR_VOICE = multiVoice(
+            "narrator", "អ្នកនិទាន", "អ្នកនិទាន", 9L,
+            isMale = true, basePitchOffset = -0.5f, baseSpeedScale = 0.92f, baseNoiseScale = 0.45f,
+        )
+        val SUPPORT_MALE_VOICE = multiVoice(
+            "support_male", "តួរងប្រុស", "តួរងប្រុស", 5L,
+            isMale = true, basePitchOffset = 0.4f, baseSpeedScale = 1.03f, baseNoiseScale = 0.52f,
+        )
+        val SUPPORT_FEMALE_VOICE = multiVoice(
+            "support_female", "តួរងស្រី", "តួរងស្រី", 1L,
+            isMale = false, basePitchOffset = 0.5f, baseSpeedScale = 1.02f, baseNoiseScale = 0.52f,
+        )
+        val VILLAIN_VOICE = multiVoice(
+            "villain", "តួកាច", "តួកាច", 6L,
+            isMale = true, basePitchOffset = -1.6f, baseSpeedScale = 0.96f, baseNoiseScale = 0.62f,
+        )
+        val ELDER_MALE_VOICE = multiVoice(
+            "elder_male", "លោកតា / ប៉ា", "លោកតា", 7L,
+            isMale = true, basePitchOffset = -2.2f, baseSpeedScale = 0.88f, baseNoiseScale = 0.44f,
+        )
+        val ELDER_FEMALE_VOICE = multiVoice(
+            "elder_female", "លោកយាយ / ម៉ែ", "លោកយាយ", 1L,
+            isMale = false, basePitchOffset = -1.8f, baseSpeedScale = 0.90f, baseNoiseScale = 0.46f,
+        )
+        val BOY_VOICE = multiVoice(
+            "boy", "ក្មេងប្រុស", "ក្មេងប្រុស", 5L,
+            isMale = true, basePitchOffset = 2.8f, baseSpeedScale = 1.08f, baseNoiseScale = 0.56f,
+        )
+        val GIRL_VOICE = multiVoice(
+            "girl", "ក្មេងស្រី", "ក្មេងស្រី", 3L,
+            isMale = false, basePitchOffset = 2.8f, baseSpeedScale = 1.08f, baseNoiseScale = 0.56f,
+        )
+
+        val MALE_CAST_POOL: List<OfflineVoice> = listOf(
+            MALE_VOICE,
+            SUPPORT_MALE_VOICE,
+            VILLAIN_VOICE,
+            ELDER_MALE_VOICE,
+        )
+        val FEMALE_CAST_POOL: List<OfflineVoice> = listOf(
+            FEMALE_VOICE,
+            SUPPORT_FEMALE_VOICE,
+            ELDER_FEMALE_VOICE,
+        )
 
         val AVAILABLE_VOICES: List<OfflineVoice> = listOf(
             MALE_VOICE,
@@ -322,13 +384,16 @@ class OfflineKhmerTts(private val filesDir: File) {
         val rendered = ArrayList<Pair<FloatArray, Int>>(lines.size)
         for ((idx, line) in lines.withIndex()) {
             onProgress(idx + 1, lines.size, line)
+            val combinedPitch = (line.voice.basePitchOffset + line.tone.pitchSemitones).coerceIn(-4.5f, 4.5f)
+            val combinedSpeed = (line.voice.baseSpeedScale * line.tone.speed).coerceIn(0.78f, 1.30f)
+            val combinedNoise = ((line.voice.baseNoiseScale + line.tone.noiseScale) * 0.5f).coerceIn(0.35f, 0.78f)
             val samples = try {
                 synthesizeSamples(
                     text = line.text,
                     voice = line.voice,
-                    pitchSemitones = line.tone.pitchSemitones,
-                    speed = line.tone.speed,
-                    noiseScale = line.tone.noiseScale,
+                    pitchSemitones = combinedPitch,
+                    speed = combinedSpeed,
+                    noiseScale = combinedNoise,
                     masterAudio = masterAudio,
                 )
             } catch (_: IllegalArgumentException) {
@@ -462,7 +527,7 @@ class OfflineKhmerTts(private val filesDir: File) {
         val resampleSpeed = if (usesNativeScales) 1f else clampedSpeed
         val adjusted = applyPitchAndSpeedCubic(combined, pitchSemitones, resampleSpeed)
         return if (masterAudio) {
-            AudioMastering.master(adjusted, sampleRate, isMale = (voice.id == MALE_VOICE.id))
+            AudioMastering.master(adjusted, sampleRate, isMale = voice.isMale)
         } else {
             adjusted
         }
@@ -550,7 +615,7 @@ class OfflineKhmerTts(private val filesDir: File) {
                     connectTimeout = 30_000
                     readTimeout = 120_000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.8.0")
+                    setRequestProperty("User-Agent", "KhmerVoiceAndroid/0.9.0")
                 }
                 val code = c.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {

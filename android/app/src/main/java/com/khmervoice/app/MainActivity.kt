@@ -79,7 +79,7 @@ class MainActivity : AppCompatActivity() {
         binding.downloadModelButton.setOnClickListener { downloadOfflineModel() }
         binding.sampleDialogueButton.setOnClickListener {
             binding.khmerTextInput.setText(DialogueScript.SAMPLE_SCRIPT)
-            binding.resultStatus.text = "Loaded sample arguing dialogue (4 lines). Tap Generate Dialogue!"
+            binding.resultStatus.text = "Loaded 6-line story sample (អ្នកនិទាន, តួឯក, តួរង, តួកាច, លោកតា). Tap Generate!"
         }
         binding.autoFormatDialogueButton.setOnClickListener {
             val raw = binding.khmerTextInput.text?.toString().orEmpty()
@@ -89,7 +89,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 binding.khmerTextInput.setText(formatted)
                 val count = formatted.lines().count { it.isNotBlank() }
-                binding.resultStatus.text = "Auto-assigned $count lines (Male/Female + tone)!"
+                binding.resultStatus.text = "Auto-assigned $count story lines (role + mood)!"
             }
         }
         binding.generateButton.setOnClickListener {
@@ -325,17 +325,16 @@ class MainActivity : AppCompatActivity() {
                     outputFile = outFile,
                     masterAudio = mastering,
                 ) { cur, total, line ->
-                    val spk = if (line.voice.id == OfflineKhmerTts.FEMALE_VOICE.id) "ស្រី" else "ប្រុស"
                     runOnUiThread {
                         binding.resultStatus.text =
-                            "Generating $cur/$total: $spk [${line.tone.khmerLabel}]..."
+                            "Generating $cur/$total: ${line.displayRole} [${line.tone.khmerLabel}]..."
                     }
                 }
                 val elapsed = (SystemClock.elapsedRealtime() - t0) / 1000.0
                 runOnUiThread {
                     handleAudioReady(
                         outFile,
-                        String.format("Generated %d-line dialogue offline in %.2fs", lines.size, elapsed)
+                        String.format("Generated %d-line story offline in %.2fs", lines.size, elapsed)
                     )
                 }
             } catch (e: Exception) {

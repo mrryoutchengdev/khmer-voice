@@ -24,11 +24,11 @@
     <string name="clarity_label_default">ភាពរស់រវើក (Smoothness): 0.50</string>
     <string name="master_switch_label">Studio Mastering (សំឡេងច្បាស់ &amp; ណែន)</string>
     <string name="mode_single_btn">អានធម្មតា</string>
-    <string name="mode_dialogue_btn">សន្ទនា / តួអង្គ</string>
-    <string name="generate_dialogue_btn">Generate Dialogue (បង្កើតតាមលំដាប់)</string>
-    <string name="dialogue_hint">ទម្រង់៖ ប្រុស [តឹង]: ... ឬ ស្រី [ខឹង]: ... (tag: ធ្ងន់ / តឹង / ខឹង / ស្រាល / ធម្មជាតិ)។ បើសរសេរធម្មតា គ្មានឈ្មោះ វានឹងបែងចែកស្រី-ប្រុសអូតូ!</string>
-    <string name="dialogue_sample_btn">គំរូឈ្លោះ/សន្ទនា</string>
-    <string name="dialogue_auto_btn">អូតូបែងចែក</string>
+    <string name="mode_dialogue_btn">សន្ទនា / សាច់រឿង</string>
+    <string name="generate_dialogue_btn">Generate Story (បង្កើតសាច់រឿងតាមលំដាប់)</string>
+    <string name="dialogue_hint">តួអង្គអូតូ៖ អ្នកនិទាន, តួឯកប្រុស, តួឯកស្រី, តួរងប្រុស, តួរងស្រី, តួកាច, លោកតា, លោកយាយ, ក្មេងប្រុស/ស្រី — ឬឈ្មោះផ្ទាល់ខ្លួន (ឧ. សុខ:, បូផា:) + tag [ធ្ងន់/តឹង/ខឹង/ស្រាល]!</string>
+    <string name="dialogue_sample_btn">គំរូសាច់រឿង</string>
+    <string name="dialogue_auto_btn">អូតូរៀបតួអង្គ</string>
     <string name="dialogue_auto_tone_label">អូតូរកអារម្មណ៍ (តឹង/ធ្ងន់/ស្រាល/ខឹង)</string>
-    <string name="offline_credit">2-Voice Pack: mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD, 22.05 kHz, CC-BY-SA-4.0).</string>
+    <string name="offline_credit">Story Voice Pack (6 distinct voices, 0 extra download): mrryoutchengdev/khmer-voice-tts-small/khmer_multi_v1.onnx (Lykheang/khmer_vits_tts_v1, 36.6h DDD, 22.05 kHz, CC-BY-SA-4.0).</string>
 </resources>
